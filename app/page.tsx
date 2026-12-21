@@ -15,7 +15,7 @@ function Digits({value}:{value:number}){return <strong className="digit-group" a
 const rsvpLabel:Record<Lang,string>={ky:'Келериңизди ырастаңыз',ru:'Подтвердить участие',kk:'Қатысуды растау',uz:'Ishtirokni tasdiqlash',tr:'Katılımı onayla',en:'Confirm attendance'};
 function Card({id,children,cls=''}:{id:string;children:ReactNode;cls?:string}){return <section className={'paper '+cls} id={id} tabIndex={id==='rsvp'?-1:undefined}><span className="ornament" aria-hidden="true">❧</span>{children}</section>}
 export default function Home(){
- const [lang,setLang]=useState<Lang>('ky'),[tier,setTier]=useState<Tier>('medium'),[manual,setManual]=useState(false),[stage,setStage]=useState<'cover'|'opening'|'open'>('cover'),[menu,setMenu]=useState<'language'|'quality'|null>(null),[guest,setGuest]=useState(''),[sound,setSound]=useState(false),[ready,setReady]=useState(false),[poster,setPoster]=useState('rose'),[now,setNow]=useState(0),[reply,setReply]=useState<Reply|null>(null),[name,setName]=useState(''),[attend,setAttend]=useState<'yes'|'no'|''>(''),[count,setCount]=useState(1),[note,setNote]=useState('');
+ const [lang,setLang]=useState<Lang>('ky'),[tier,setTier]=useState<Tier>('medium'),[stage,setStage]=useState<'cover'|'opening'|'open'>('cover'),[menu,setMenu]=useState<'language'|null>(null),[guest,setGuest]=useState(''),[sound,setSound]=useState(false),[ready,setReady]=useState(false),[poster,setPoster]=useState('rose'),[now,setNow]=useState(0),[reply,setReply]=useState<Reply|null>(null),[name,setName]=useState(''),[attend,setAttend]=useState<'yes'|'no'|''>(''),[count,setCount]=useState(1),[note,setNote]=useState('');
  const [personal,setPersonal]=useState<ReturnType<typeof readPersonal>|null>(null),[published,setPublished]=useState<Localized>({}),[languageOrder,setLanguageOrder]=useState<Lang[]>([...langs]);
  const [personalId,setPersonalId]=useState<string|null>(null),[personalLoad,setPersonalLoad]=useState<'ready'|'loading'|'error'>('ready'),[saving,setSaving]=useState(false),[saveError,setSaveError]=useState(false);
  const hasReplied=useRef(false),requestLock=useRef(false),publicReplyId=useRef<string|null>(null);
@@ -25,7 +25,7 @@ export default function Home(){
   const p=new URLSearchParams(location.search),l=p.get('lang')||read('s3.lang');
   if(langs.includes(l as Lang))setLang(l as Lang);
   const q=p.get('quality')||p.get('q'),isManual=p.get('mode')==='manual'||!!q;
-  setManual(isManual);const aliases:Record<string,Tier>={high:'ultra',light:'lite',ultra:'ultra',medium:'medium',lite:'lite'};
+  const aliases:Record<string,Tier>={high:'ultra',light:'lite',ultra:'ultra',medium:'medium',lite:'lite'};
   setTier(isManual&&q&&aliases[q]?aliases[q]:quality());
   const info=readPersonal(p);setPersonal(info);setGuest(info.guest);setName(info.guest);
   const ctrl=new AbortController();
@@ -63,7 +63,6 @@ export default function Home(){
  const dateLabel=new Intl.DateTimeFormat(locale[lang],{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bishkek'}).format(date);
  const month=new Intl.DateTimeFormat(locale[lang],{month:'long',year:'numeric',timeZone:'Asia/Bishkek'}).format(date);
  const weekdays=Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(locale[lang],{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2027,7,2+i))));
- const selectQuality=(q:Tier)=>{setMenu(null);setManual(true);if(q!==tier)setReady(false);setTier(q);const u=new URL(location.href);u.searchParams.set('mode','manual');u.searchParams.set('quality',q);history.replaceState(null,'',u)};
  async function submit(e:FormEvent){
   e.preventDefault();if(requestLock.current||!attend||!name.trim()||personalLoad!=='ready')return;
   requestLock.current=true;setSaving(true);setSaveError(false);
@@ -81,13 +80,12 @@ export default function Home(){
  <audio ref={audio} src={media+'music.m4a'} preload="none" loop/>
  <header className="top">
  <button type="button" className="pill lang-pill" aria-label={d.language} aria-haspopup="dialog" aria-expanded={menu==='language'} onClick={()=>setMenu(menu==='language'?null:'language')}>{lang.toUpperCase()} <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3"/></svg></button>
- <button type="button" className="pill quality-pill" aria-label={d.quality} aria-haspopup="dialog" aria-expanded={menu==='quality'} onClick={()=>setMenu(menu==='quality'?null:'quality')}>{tier==='lite'?'360p':tier==='medium'?'540p':'720p'}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3"/></svg></button>
  <div className="header-spacer"/>
  {stage==='open'&&<a className="pill rsvp-shortcut" href="#rsvp" onClick={e=>{e.preventDefault();setMenu(null);const target=document.getElementById('rsvp');target?.focus({preventScroll:true});target?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}}>{rsvpLabel[lang]}</a>}
  {stage!=='cover'&&<button type="button" className="pill sound-pill" aria-pressed={sound} aria-label={sound?d.soundOff:d.soundOn} onClick={toggleSound}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h4l5-4v12l-5-4H4z"/>{sound?<path d="M16 9a4.5 4.5 0 0 1 0 6m2-8a7.5 7.5 0 0 1 0 10"/>:<path d="m16.5 10 4 4m0-4-4 4"/>}</svg></button>}
  </header>
  <DemoActions lang={lang}/>
- {menu&&<div className="shade" onClick={()=>setMenu(null)} onKeyDown={e=>{if(e.key==='Escape')setMenu(null)}}><aside className="menu choice-menu" role="dialog" aria-modal="true" aria-label={menu==='language'?d.language:d.quality} onClick={e=>e.stopPropagation()}><button className="close" aria-label={d.close} onClick={()=>setMenu(null)}>×</button>{menu==='language'?<><h2>{d.language}</h2><div className="languages">{languageOrder.map(l=><button key={l} aria-pressed={lang===l} onClick={()=>changeLang(l)}>{labels[langs.indexOf(l)]}<span>{lang===l?'✓':''}</span></button>)}</div></>:<><h2>{d.quality}</h2><div className="qualities"><button aria-pressed={!manual} onClick={()=>{setMenu(null);setManual(false);const q=quality();if(q!==tier)setReady(false);setTier(q);const u=new URL(location.href);['mode','quality','q'].forEach(k=>u.searchParams.delete(k));history.replaceState(null,'',u)}}>{d.auto}</button>{(['lite','medium','ultra'] as const).map(q=><button key={q} aria-pressed={manual&&tier===q} onClick={()=>selectQuality(q)}>{d[q]} <small>{q==='lite'?'360p':q==='medium'?'540p':'720p'}</small></button>)}</div></>}</aside></div>}
+ {menu&&<div className="shade" onClick={()=>setMenu(null)} onKeyDown={e=>{if(e.key==='Escape')setMenu(null)}}><aside className="menu choice-menu" role="dialog" aria-modal="true" aria-label={d.language} onClick={e=>e.stopPropagation()}><button className="close" aria-label={d.close} onClick={()=>setMenu(null)}>×</button><h2>{d.language}</h2><div className="languages">{languageOrder.map(l=><button key={l} aria-pressed={lang===l} onClick={()=>changeLang(l)}>{labels[langs.indexOf(l)]}<span>{lang===l?'✓':''}</span></button>)}</div></aside></div>}
  {stage!=='open'?<section className={'cover '+(stage==='opening'?'playing':'')}>
  <div className="cover-image"/><video ref={opening} className="opening" playsInline muted preload="none" poster={media+'cover.webp'} onEnded={reveal} onError={()=>phase.current==='opening'&&reveal()} onWaiting={()=>{if(phase.current==='opening'&&opening.current&&opening.current.currentTime>.05){if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(reveal,3500)}}} onPlaying={()=>{if(timer.current)clearTimeout(timer.current)}}/>
  {stage==='cover'?<><div className={'cover-text '+(greet.length>52?'long-greet':'')}><h1>{greet}</h1><p>{d.invite}</p><div className="cover-couple">{groom} <i>&</i> {bride}</div></div><button aria-label={d.open} className="seal" onClick={start}><span className="seal-caption">{d.open}</span></button><div className="cover-bottom"><div className="date-line">14 · 08 · 2027</div></div></>:<button className="skip" onClick={reveal}>{d.skip} →</button>}
