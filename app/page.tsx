@@ -13,6 +13,8 @@ const write=(k:string,v:string)=>{try{localStorage.setItem(k,v)}catch{}};
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const slowNetwork=()=>/(^|-)2g/.test((navigator as Navigator&{connection?:{effectiveType?:string}}).connection?.effectiveType||'');
 const saveData=()=>!!(navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData;
+// 2G or Save-Data (as in S2): no opening film and no scroll film, the invitation opens at once over the posters.
+const lean=()=>slowNetwork()||saveData();
 function Digits({value}:{value:number}){return <strong className="digit-group" aria-label={String(value)}>{String(value).padStart(2,'0').split('').map((n,i)=><span key={i} className="digit"><b key={n}>{n}</b></span>)}</strong>}
 const Countdown=memo(function Countdown({target,labels}:{target:number;labels:string[]}){
  const [now,setNow]=useState(0);
@@ -70,7 +72,7 @@ export default function Home(){
  },[tierKnown,stage,tier]);
  // Download the scroll film into memory during the opening so seeking is instant after reveal.
  function prefetchStory(){
-  if(storyBlob.current.ctrl||reducedMotion()||prefersNativeVideo())return;
+  if(storyBlob.current.ctrl||reducedMotion()||lean()||prefersNativeVideo())return;
   const ctrl=new AbortController();storyBlob.current={ctrl};
   fetch(media+'story-'+tierRef.current+'.mp4',{signal:ctrl.signal}).then(r=>{if(!r.ok)throw Error('story');return r.blob()}).then(b=>{
    const u=URL.createObjectURL(b);
@@ -84,8 +86,8 @@ export default function Home(){
  function playSound(){const a=audio.current;if(!a)return;wanted.current=true;cancelAnimationFrame(fade.current);a.volume=0;a.play().then(()=>{if(wanted.current&&!document.hidden){setSound(true);fadeTo(.55)}else a.pause()}).catch(()=>{wanted.current=false;setSound(false)})}
  function toggleSound(){if(wanted.current){wanted.current=false;setSound(false);fadeTo(0,()=>{if(!wanted.current)audio.current?.pause()})}else playSound()}
  useEffect(()=>{const pause=()=>{cancelAnimationFrame(fade.current);audio.current?.pause();setSound(false)};const visibility=()=>{if(document.hidden)pause();else if(wanted.current)playSound()};document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',pause);return()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',pause);cancelAnimationFrame(fade.current)}},[]);
- function reveal(){if(phase.current!=='opening')return;phase.current='open';if(timer.current)clearTimeout(timer.current);if(watchdog.current)clearTimeout(watchdog.current);opening.current?.pause();prefetchStory();setStorySrc(storyBlob.current.url||media+'story-'+tierRef.current+'.mp4');setStage('open');window.scrollTo(0,0)}
- function start(){if(phase.current!=='cover')return;phase.current='opening';trackInvitation('open');setStage('opening');setMenu(null);playSound();if(reducedMotion()){reveal();return}const v=opening.current;if(!v){reveal();return}const url=media+'opening-'+refineTier()+'.mp4';if(v.getAttribute('src')!==url)v.src=url;v.preload='auto';v.muted=true;v.play().catch(reveal);timer.current=setTimeout(()=>{if(v.currentTime<.05)reveal()},2500);watchdog.current=setTimeout(reveal,14000);}
+ function reveal(){if(phase.current!=='opening')return;phase.current='open';if(timer.current)clearTimeout(timer.current);if(watchdog.current)clearTimeout(watchdog.current);opening.current?.pause();prefetchStory();if(!lean())setStorySrc(storyBlob.current.url||media+'story-'+tierRef.current+'.mp4');setStage('open');window.scrollTo(0,0)}
+ function start(){if(phase.current!=='cover')return;phase.current='opening';trackInvitation('open');setStage('opening');setMenu(null);playSound();if(reducedMotion()||lean()){reveal();return}const v=opening.current;if(!v){reveal();return}const url=media+'opening-'+refineTier()+'.mp4';if(v.getAttribute('src')!==url)v.src=url;v.preload='auto';v.muted=true;v.play().catch(reveal);timer.current=setTimeout(()=>{if(v.currentTime<.05)reveal()},2500);watchdog.current=setTimeout(reveal,14000);}
  useEffect(()=>{if(stage!=='open')return;let raf=0;let last=0;const v=story.current;let bad=false;const update=()=>{raf=0;const el=film.current;if(!el)return;const r=el.getBoundingClientRect();const p=Math.max(0,Math.min(1,-r.top/Math.max(1,r.height-innerHeight)));const next=p>.65?'rings':p>.33?'hands':'rose';setPoster(prev=>prev===next?prev:next);if(v&&!bad&&v.readyState>=2&&!v.seeking&&Number.isFinite(v.duration)){const t=p*(v.duration-.08);if(Math.abs(v.currentTime-t)>.12&&performance.now()-last>90){last=performance.now();try{v.currentTime=t}catch{bad=true;setReady(false)}}}else if(v&&!bad&&v.seeking&&performance.now()-last>2500){last=performance.now();if(++slowSeeks.current>=3){bad=true;setReady(false);setStorySrc('')}}};const schedule=()=>{if(!raf)raf=requestAnimationFrame(update)};window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);v?.addEventListener('seeked',schedule);v?.addEventListener('loadeddata',schedule);schedule();return()=>{cancelAnimationFrame(raf);window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);v?.removeEventListener('seeked',schedule);v?.removeEventListener('loadeddata',schedule)}},[stage,tier]);
  const date=useMemo(()=>new Date(wedding.date),[]);
  const localizedGuest=personal?.names[lang]||guest;
