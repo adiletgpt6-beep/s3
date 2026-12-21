@@ -2,7 +2,7 @@ import {langs,type Lang} from './config';
 export type Localized = Partial<Record<Lang,string>>;
 export const invitationAdmin = 'https://priglasitelnuiadmin.vercel.app/api/invitation';
 export const invitationSiteId = 's3';
-// Guest-only public read. A missing S3 admin record is harmless; no analytics or RSVP writes.
+// Public site identifier; access codes are issued only in the owner cabinet.
 function clean(value:unknown,max:number,multiline=false):string|undefined {
  if(typeof value!=='string')return;
  const text=value.trim();
