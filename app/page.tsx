@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {dict,langs,labels,locale,wedding,type Lang} from './config';
+import {DemoActions} from './demo-actions';
 import {readPersonal,readPublishedText,invitationAdmin,invitationSiteId,type Localized} from './personal';
 type Tier='lite'|'medium'|'ultra';
 type Reply={name:string;attend:'yes'|'no';people:number;note:string};
@@ -85,6 +86,7 @@ export default function Home(){
  {stage==='open'&&<a className="pill rsvp-shortcut" href="#rsvp" onClick={e=>{e.preventDefault();setMenu(null);const target=document.getElementById('rsvp');target?.focus({preventScroll:true});target?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}}>{rsvpLabel[lang]}</a>}
  {stage!=='cover'&&<button type="button" className="pill sound-pill" aria-pressed={sound} aria-label={sound?d.soundOff:d.soundOn} onClick={toggleSound}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h4l5-4v12l-5-4H4z"/>{sound?<path d="M16 9a4.5 4.5 0 0 1 0 6m2-8a7.5 7.5 0 0 1 0 10"/>:<path d="m16.5 10 4 4m0-4-4 4"/>}</svg></button>}
  </header>
+ <DemoActions lang={lang}/>
  {menu&&<div className="shade" onClick={()=>setMenu(null)} onKeyDown={e=>{if(e.key==='Escape')setMenu(null)}}><aside className="menu choice-menu" role="dialog" aria-modal="true" aria-label={menu==='language'?d.language:d.quality} onClick={e=>e.stopPropagation()}><button className="close" aria-label={d.close} onClick={()=>setMenu(null)}>×</button>{menu==='language'?<><h2>{d.language}</h2><div className="languages">{languageOrder.map(l=><button key={l} aria-pressed={lang===l} onClick={()=>changeLang(l)}>{labels[langs.indexOf(l)]}<span>{lang===l?'✓':''}</span></button>)}</div></>:<><h2>{d.quality}</h2><div className="qualities"><button aria-pressed={!manual} onClick={()=>{setMenu(null);setManual(false);const q=quality();if(q!==tier)setReady(false);setTier(q);const u=new URL(location.href);['mode','quality','q'].forEach(k=>u.searchParams.delete(k));history.replaceState(null,'',u)}}>{d.auto}</button>{(['lite','medium','ultra'] as const).map(q=><button key={q} aria-pressed={manual&&tier===q} onClick={()=>selectQuality(q)}>{d[q]} <small>{q==='lite'?'360p':q==='medium'?'540p':'720p'}</small></button>)}</div></>}</aside></div>}
  {stage!=='open'?<section className={'cover '+(stage==='opening'?'playing':'')}>
  <div className="cover-image"/><video ref={opening} className="opening" playsInline muted preload="none" poster={media+'cover.webp'} onEnded={reveal} onError={()=>phase.current==='opening'&&reveal()} onWaiting={()=>{if(phase.current==='opening'&&opening.current&&opening.current.currentTime>.05){if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(reveal,3500)}}} onPlaying={()=>{if(timer.current)clearTimeout(timer.current)}}/>
