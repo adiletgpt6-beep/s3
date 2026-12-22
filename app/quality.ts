@@ -1,8 +1,10 @@
 /**
  * Automatic quality (S1 device tiers + S2 network caps).
- *   lite   — weak phone, 2G, Save-Data or reduced motion;
- *   medium — average phone, or a good phone on a 3G / slow connection;
+ *   lite   — weak phone, 2G / 3G, Save-Data or reduced motion;
+ *   medium — average phone, or a good phone on an average connection;
  *   ultra  — strong phone on a normal connection.
+ * The tier picks files (films and pictures). Effects follow deviceTier alone: a strong phone on a
+ * weak connection downloads little but still shows everything.
  * The final tier is the lower of the device tier and the network cap. iOS exposes no
  * Network Information API, so the measured download speed of the page itself is used there too.
  */
@@ -37,10 +39,10 @@ export function deviceTier(e:Env):Tier{
 export function networkCap(e:Env):Tier{
  const t=e.effectiveType||'';
  if(e.saveData||t==='slow-2g'||t==='2g')return 'lite';
- if(e.measuredMbps!==undefined&&e.measuredMbps<0.8)return 'lite';
- if(t==='3g'||(e.downlink!==undefined&&e.downlink>0&&e.downlink<1.5))return 'medium';
- // Ultra story (2.4 MB) must arrive during the 8-second opening: ~2.5 Mbit/s.
- if(e.measuredMbps!==undefined&&e.measuredMbps<2.5)return 'medium';
+ // The story film must arrive during the 5-second opening: lite 0.43 MB, medium 1.7 MB, ultra 2.4 MB.
+ if(t==='3g'||(e.downlink!==undefined&&e.downlink>0&&e.downlink<1.5))return 'lite';
+ if(e.measuredMbps!==undefined&&e.measuredMbps<1.5)return 'lite';
+ if(e.measuredMbps!==undefined&&e.measuredMbps<4)return 'medium';
  return 'ultra';
 }
 

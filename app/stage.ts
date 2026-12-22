@@ -12,10 +12,13 @@ const land=(t:number)=>{const u=1-clamp(t);return 1-u*u*u+.4*u*u*(1-u)};
 const come=(u:number,a:number,b:number)=>1-land((u-a)/(b-a));
 const quick=(u:number,a:number,b:number)=>{const t=clamp((u-a)/(b-a));return t*t};
 type Pose={x?:number;y?:number;z?:number;rx?:number;ry?:number;r?:number;s?:number;o?:number};
+/** Writes only what has changed: most parts stand still most of the time. */
+const drawn=new WeakMap<HTMLElement,string>();
 function put(el:HTMLElement|null,p:Pose){
- if(!el)return;const o=p.o??1;
- el.style.transform=`perspective(1100px) translate3d(${(p.x||0).toFixed(1)}px,${(p.y||0).toFixed(1)}px,${(p.z||0).toFixed(1)}px) rotateX(${(p.rx||0).toFixed(2)}deg) rotateY(${(p.ry||0).toFixed(2)}deg) rotate(${(p.r||0).toFixed(2)}deg) scale(${(p.s??1).toFixed(4)})`;
- el.style.opacity=o>=.999?'':o.toFixed(3);el.style.visibility=o<=.002?'hidden':'';
+ if(!el)return;const o=p.o??1,hidden=o<=.002;
+ const v=hidden?'':`perspective(1100px) translate3d(${(p.x||0).toFixed(1)}px,${(p.y||0).toFixed(1)}px,${(p.z||0).toFixed(1)}px) rotateX(${(p.rx||0).toFixed(2)}deg) rotateY(${(p.ry||0).toFixed(2)}deg) rotate(${(p.r||0).toFixed(2)}deg) scale(${(p.s??1).toFixed(4)})`,key=v+o.toFixed(3);
+ if(drawn.get(el)===key)return;drawn.set(el,key);
+ if(!hidden)el.style.transform=v;el.style.opacity=o>=.999?'':o.toFixed(3);el.style.visibility=hidden?'hidden':'';
 }
 type Track={el:HTMLElement;top:number;size:number;near:boolean;run:(u:number,end:number)=>void};
 // The dove leads the guest: [scene, screens past its top, x, y, scale].
@@ -52,9 +55,9 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
   });
  }
  {// The emerald envelope arrives, its cameo seal gives way and the letter rises out of it.
-  const glow=$('env-glow'),lines=[...shell.querySelectorAll<HTMLElement>('[data-ink]')];let opened=0,pen=0;
+  const glow=$('env-glow'),lines=[...shell.querySelectorAll<HTMLElement>('[data-ink]')];let opened=0,pen=0,places:number[]=[];
   const env=$('env'),seal=$('env-seal'),card=$('letter-card');let height=0;
-  measures.push(()=>{height=card?.offsetHeight||0});if(card)card.dataset.live='';undo.push(()=>{delete card?.dataset.live});
+  measures.push(()=>{height=card?.offsetHeight||0;places=lines.map(l=>l.offsetTop+Math.min(30,l.offsetHeight*.5))});if(card)card.dataset.live='';undo.push(()=>{delete card?.dataset.live});
   const crack=once(()=>{const [x,y]=middle(seal);fx.sparks(x,y,90,8);fx.burst(x,y-view.h*.04,34,9);fx.storm(.22);opened=t});
   // Gold follows the pen while the names are being signed.
   ticks.push(()=>{if(!pen)return;const k=(t-pen)/1.15,sign=lines[lines.length-1];if(k>=1||!sign){pen=0;return}const b=sign.getBoundingClientRect(),l=shell.getBoundingClientRect().left;fx.trail(b.left-l+b.width*(.12+.76*k),b.top+b.height*.55)});
@@ -69,7 +72,7 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
     // Paper stays inside the envelope until it has risen above its middle.
     const top=(.6-u)*view.h,mouth=view.h*.66+y-slip,hidden=height-(mouth-top);
     card.style.clipPath=fall>=1||hidden<=0?'':`inset(-60px -60px ${Math.min(height,hidden).toFixed(1)}px -60px)`;
-    for(const l of lines)if(!l.dataset.on&&(fall>=1||top+l.offsetTop+Math.min(30,l.offsetHeight*.5)<Math.min(mouth,view.h*.92))){l.dataset.on='1';if(l===lines[lines.length-1])pen=t+.15}
+    for(const [i,l] of lines.entries())if(!l.dataset.on&&(fall>=1||top+places[i]<Math.min(mouth,view.h*.92))){l.dataset.on='1';if(l===lines[lines.length-1])pen=t+.15}
     const k=span(u,0,.5);put(card,{rx:(1-k)*-16,s:.86+k*.14});
    }
   });
@@ -204,19 +207,21 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
   measures.forEach(f=>f());dirty=true;
  }
  const probe=document.createElement('i');probe.style.cssText='position:absolute;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none';shell.append(probe);
- let raf=0,last=0;
+ let raf=0,last=0,heavy=0,calm=Number(shell.dataset.calm||0);const born=performance.now();
  function frame(now:number){
   raf=requestAnimationFrame(frame);const dt=Math.min(50,now-last)/16.67;last=now;t=now*.001;
+  // A phone that keeps missing frames loses costly shadows and shimmer first, then the rest of the luxury.
+  if(now-born>1800){heavy=dt>1.75?heavy+1:Math.max(0,heavy-.5);if(heavy>50&&calm<2){heavy=0;calm++;shell.dataset.calm=String(calm)}}
   const gap=scrollY-view.y,before=view.y;view.y=Math.abs(gap)<.3||Math.abs(gap)>view.h*2.5?scrollY:view.y+gap*(1-Math.exp(-.24*dt));view.speed=view.y-before;
   if(Math.abs(view.speed)>1)fx.wind(view.speed*.16);
-  for(const tr of tracks){const u=(view.y-tr.top)/view.h,end=tr.size/view.h,near=u>-1.4&&u<end+.3;if(near||tr.near||dirty)tr.run(u,end);tr.near=near}
+  for(const tr of tracks){const u=(view.y-tr.top)/view.h,end=tr.size/view.h,near=u>-1.12&&u<end+.12;if(near||tr.near||dirty)tr.run(u,end);if(near!==tr.near||dirty)tr.el.toggleAttribute('data-far',!near);tr.near=near}
   dirty=false;for(const f of ticks)f(dt);
  }
  const wake=()=>{cancelAnimationFrame(raf);if(!document.hidden){last=performance.now();raf=requestAnimationFrame(frame)}};
  // The keyboard only changes the window height: scenes use svh and must not jump under the guest's fingers.
  const ro=new ResizeObserver(measure);ro.observe(shell);$$('letter-card').concat($$('day'),$$('fit')).forEach(e=>ro.observe(e));
  measure();wake();window.addEventListener('resize',measure);document.addEventListener('visibilitychange',wake);
- return()=>{cancelAnimationFrame(raf);undo.forEach(f=>f());fx.lanterns(false);ro.disconnect();probe.remove();fx.rings(0,0,0,0,0);window.removeEventListener('resize',measure);document.removeEventListener('visibilitychange',wake)};
+ return()=>{cancelAnimationFrame(raf);undo.forEach(f=>f());tracks.forEach(k=>k.el.removeAttribute('data-far'));fx.lanterns(false);ro.disconnect();probe.remove();fx.rings(0,0,0,0,0);window.removeEventListener('resize',measure);document.removeEventListener('visibilitychange',wake)};
 }
 
 const wait=(ms:number)=>new Promise(r=>setTimeout(r,ms));

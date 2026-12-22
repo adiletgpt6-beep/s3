@@ -5,7 +5,7 @@
 .film-bg{height:100lvh}.film-content{margin-top:-100lvh}
 .film-shade{background:linear-gradient(180deg,#0c281b8c 0%,#12291c1c 30%,#10291d22 58%,#09241bc4 100%)}
 .film-leak,.film-night{position:absolute;inset:0}
-.film-leak{inset:-30%;background:radial-gradient(38% 26% at 22% 30%,#ffd98a4d,transparent 70%),radial-gradient(34% 30% at 82% 68%,#e8a95638,transparent 70%);mix-blend-mode:screen;animation:leak 17s ease-in-out infinite alternate;will-change:transform}
+.film-leak{inset:35%;scale:5.4;background:radial-gradient(38% 26% at 22% 30%,#ffd98a4d,transparent 70%),radial-gradient(34% 30% at 82% 68%,#e8a95638,transparent 70%);mix-blend-mode:screen;animation:leak 17s ease-in-out infinite alternate;will-change:transform}
 .film-night{opacity:0;background:radial-gradient(90% 60% at 50% 38%,#0f3a2cb0,#041510 85%)}
 @keyframes leak{from{transform:translate(-9%,-6%) rotate(-5deg)}to{transform:translate(10%,8%) rotate(8deg)}}
 
@@ -20,6 +20,11 @@
 .scene-hero{height:130svh}.scene-date{height:150svh}.scene-count{height:135svh}.scene-program{height:155svh}.scene-venue{height:190svh}.scene-dress{height:130svh}.scene-finale{height:125svh;padding:0}
 .scene-count,.scene-program,.scene-venue{margin-top:-50svh;pointer-events:none}.pin,.pin .fit{pointer-events:none}.pin .paper,.pin a,.pin .hero{pointer-events:auto}
 .corner,.garland,.env,.swing,.wreath,.day,.map,.hall,.dove,.silks i{will-change:transform}
+/* Scenes away from the screen give their memory back and stop every animation. */
+[data-far] *,[data-far] :before,[data-far] :after{animation-play-state:paused!important;will-change:auto!important}
+.scene[data-far]>.pin{content-visibility:auto}
+/* The page itself must not become one giant layer: the colour under the film belongs to the pinned backdrop. */
+.film{background:none}.film-bg{background:#2c3729}.invitation{animation-fill-mode:backwards}
 .fit{width:100%;transform-origin:50% 50%}
 .pin .paper{margin:0 auto}
 
@@ -34,7 +39,7 @@
 .hero h1 .name,.hero h1 .amp{display:block;margin:0;color:inherit;font-style:normal;white-space:nowrap}
 .hero h1 .name{font-size:min(1em,calc(min(100vw,520px)*1.62/var(--n)));line-height:1.02}
 .hero h1 .ltr{display:inline-block;font:inherit;margin:0;color:inherit;will-change:transform}
-.hero h1 .ltr b,.hero h1 .amp b{display:inline-block;font-weight:400;background:var(--foil);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:#f3d99a70;filter:drop-shadow(0 3px 6px #04150e);padding:0 .02em;animation:letter-in 1.1s cubic-bezier(.2,.9,.25,1) both,foil 8s linear infinite}
+.hero h1 .ltr b,.hero h1 .amp b{display:inline-block;font-weight:400;background:var(--foil);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 6px #04150e);padding:0 .02em;animation:letter-in 1.1s cubic-bezier(.2,.9,.25,1) both,foil 8s linear infinite}
 .hero h1 .amp{font-size:.52em;font-style:italic;line-height:1;margin:.02em 0 .06em}
 @keyframes letter-in{from{opacity:0;transform:translateY(60%) rotateX(-80deg) scale(1.5)}to{opacity:1;transform:none}}
 .scroll{position:absolute;bottom:26px;margin:0;text-shadow:0 1px 8px #06180f}
@@ -43,13 +48,13 @@
 /* 1b. Opening: light, doves and rings over the film */
 .portal{position:fixed;z-index:14;top:0;left:50%;width:min(100%,520px);height:100svh;margin-left:calc(min(100vw,520px)/-2);overflow:hidden;pointer-events:none;visibility:hidden}.portal.on{visibility:visible}
 .portal>i{position:absolute;left:50%;top:50%;margin:0;transform:translate(-50%,-50%);opacity:0;pointer-events:none}
-.portal .core{width:190vmax;height:190vmax;border-radius:50%;background:radial-gradient(circle,#fffdf2 0,#ffeab4d9 8%,#ffcf6f73 20%,#eba63c24 34%,transparent 48%);mix-blend-mode:screen;will-change:transform,opacity}
-.portal .rays{width:210vmax;height:210vmax;border-radius:50%;background:repeating-conic-gradient(#ffe7a800 0 5deg,#ffe7a88c 8deg,#fff3cf 9deg,#ffe7a86b 10deg,#ffe7a800 14deg 21deg,#ffe7a84d 24deg,#ffe7a800 27deg 33deg);-webkit-mask:radial-gradient(circle,#000 2%,#000a 14%,transparent 46%);mask:radial-gradient(circle,#000 2%,#000a 14%,transparent 46%);mix-blend-mode:screen;will-change:transform,opacity}
-.portal .wave{width:150vmax;height:150vmax;border-radius:50%;border:5px solid #ffe6a3;box-shadow:0 0 60px 12px #ffc95c8c,inset 0 0 70px 10px #ffc95c66}
+.portal .core{width:38vmax;height:38vmax;border-radius:50%;background:radial-gradient(circle,#fffdf2 0,#ffeab4d9 8%,#ffcf6f73 20%,#eba63c24 34%,transparent 48%);mix-blend-mode:screen;will-change:transform,opacity}
+.portal .rays{width:70vmax;height:70vmax;border-radius:50%;background:repeating-conic-gradient(#ffe7a800 0 5deg,#ffe7a88c 8deg,#fff3cf 9deg,#ffe7a86b 10deg,#ffe7a800 14deg 21deg,#ffe7a84d 24deg,#ffe7a800 27deg 33deg);-webkit-mask:radial-gradient(circle,#000 2%,#000a 14%,transparent 46%);mask:radial-gradient(circle,#000 2%,#000a 14%,transparent 46%);mix-blend-mode:screen;will-change:transform,opacity}
+.portal .wave{width:60vmax;height:60vmax;border-radius:50%;border:2px solid #ffe6a3;box-shadow:0 0 24px 5px #ffc95c8c,inset 0 0 28px 4px #ffc95c66}
 .portal .bird{width:130px;aspect-ratio:250/285;filter:drop-shadow(0 0 16px #ffe2a0a0)}.portal .bird i{display:block;width:100%;height:100%;margin:0;background:url('/media/scene/dove.webp') 0 0/800% 100%;animation:wings .52s steps(8) infinite}
 @keyframes wings{to{background-position:114.2857% 0}}
 .portal .whiteout{--hole:-34%;inset:0;left:0;top:0;transform:none;background:radial-gradient(circle at 50% 50%,#fffdf3,#ffefc4 45%,#f3cd7c);-webkit-mask:radial-gradient(circle at 50% 50%,transparent var(--hole),#000 calc(var(--hole) + 34%));mask:radial-gradient(circle at 50% 50%,transparent var(--hole),#000 calc(var(--hole) + 34%))}
-.lite .portal .rays{mix-blend-mode:normal}.lite .portal .bird{filter:none}
+:is(.lite,[data-calm="2"]) .portal .rays{mix-blend-mode:normal}:is(.lite,[data-calm="2"]) .portal .bird{filter:none}
 .cover-image{animation:breathe 9s ease-in-out infinite alternate;transform-origin:50% 50%}.opening{transform-origin:50% 50%}
 .cover:before{content:"";position:absolute;z-index:1;left:50%;top:50%;width:92vmin;max-width:480px;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#ffdf98a6,#ffc75f38 34%,transparent 62%);mix-blend-mode:screen;pointer-events:none;animation:heart 2.6s ease-in-out infinite}.cover.playing:before{display:none}
 .cover-image:after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 43%,#fff0c24d 50%,transparent 57%);transform:translateX(-100%);animation:sweep 5.5s 1s ease-in-out infinite;pointer-events:none}
@@ -65,7 +70,7 @@
 .scene-letter .env-seal{position:absolute;width:21%;left:39.5%;top:47%;filter:drop-shadow(0 5px 7px #03110c)}
 .paper{background:linear-gradient(155deg,#fffdf5f2,#f3e9d3ee 62%,#eadcbdf0);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:#c9a962;box-shadow:0 18px 44px #04140e8c,inset 0 1px 1px #fff}
 .ultra .paper,.lite .paper{background:linear-gradient(155deg,#fffdf5f2,#f3e9d3ee 62%,#eadcbdf0);-webkit-backdrop-filter:none;backdrop-filter:none}
-.lite .paper{box-shadow:0 6px 16px #04140e66}
+:is(.lite,[data-calm="2"]) .paper{box-shadow:0 6px 16px #04140e66}
 .paper:before{border-color:#b8954f9c;box-shadow:inset 0 0 0 3px #fffaf0,inset 0 0 0 4px #b8954f55}
 .paper h2{background:var(--foil-dark);background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:foil 11s linear infinite;padding-bottom:.08em}
 .letter{margin:-40svh auto 0;padding:26px 24px 38px;border-radius:14px;z-index:1}
@@ -73,7 +78,7 @@
 .signature{font-size:33px}
 .env-glow{position:absolute;left:50%;top:66svh;width:150vmin;max-width:760px;aspect-ratio:1;margin:0;transform:translate(-50%,-50%);opacity:0;border-radius:50%;background:radial-gradient(circle,#fff3c4e0,#f3c96a80 22%,#e0a94000 58%)}
 .env-glow:before{content:"";position:absolute;inset:0;background:repeating-conic-gradient(#ffe6a000 0 7deg,#ffe6a08c 11deg,#ffe6a000 16deg 23deg);-webkit-mask:radial-gradient(circle,#000 12%,transparent 68%);mask:radial-gradient(circle,#000 12%,transparent 68%);animation:turn 40s linear infinite}
-.lite .env-glow:before{display:none}@keyframes turn{to{transform:rotate(1turn)}}
+:is(.lite,[data-calm="2"]) .env-glow:before{display:none}@keyframes turn{to{transform:rotate(1turn)}}
 /* The letter writes itself: lines wait until they are out of the envelope. */
 .w{display:inline-block;max-width:100%}
 .letter[data-live] [data-ink]:not([data-on]){opacity:0}
@@ -184,13 +189,13 @@
 .rsvp .solid{position:relative;overflow:hidden}.rsvp .solid:after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,#fff3c98c 50%,transparent 62%);transform:translateX(-100%);animation:shine 3.4s 2s ease-in-out infinite}
 @keyframes shine{0%,45%{transform:translateX(-100%)}85%,100%{transform:translateX(100%)}}
 .flash{position:absolute;left:50%;top:31svh;width:170vmin;max-width:900px;aspect-ratio:1;transform:translate(-50%,-50%);opacity:0;pointer-events:none;border-radius:50%;background:radial-gradient(circle,#fffbe8,#ffdf95b0 18%,#ffc75f40 40%,transparent 66%)}
-.lite :is(.silks b,.rsvp .solid,.env-glow):after,.lite .hall-light,.lite .hall-sign i{animation:none!important}.lite .rsvp:after,.lite .watch{filter:none}
+:is(.lite,[data-calm="2"]) :is(.silks b,.rsvp .solid,.env-glow):after,:is(.lite,[data-calm="2"]) .hall-light,:is(.lite,[data-calm="2"]) .hall-sign i{animation:none!important}:is(.lite,[data-calm="2"]) .rsvp:after,:is(.lite,[data-calm="2"]) .watch{filter:none}
 
 /* 6. Map */
 .map{position:relative;height:min(72svh,calc(min(100vw,520px)*.9*4/3));aspect-ratio:3/4;border-radius:8px;box-shadow:0 26px 50px #020d09b8,0 0 0 1px #d2ae67}
 .map>img{width:100%;height:100%;border-radius:inherit}.map svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .road-glow{fill:none;stroke:#ffd473;stroke-width:17;stroke-linecap:round;stroke-dasharray:4000;filter:drop-shadow(0 0 13px #ffc34d)}
-.lite .road-glow{filter:none}
+:is(.lite,[data-calm="2"]) .road-glow{filter:none}
 .lights{position:absolute;left:22%;right:22%;top:76%;height:16%;opacity:0;background:radial-gradient(closest-side,#ffd982d9,#ffb8455c 55%,transparent);mix-blend-mode:screen}
 .pin .venue-card{align-self:end;margin-bottom:max(18px,env(safe-area-inset-bottom));padding:20px 20px 18px;border-radius:14px;z-index:2}
 .venue-card h2{font-size:27px;margin-bottom:4px}.venue-card .venue-name{font-size:34px;margin:0 0 3px}.venue-card p{line-height:1.45}.venue-card .map-action{margin:12px auto 0}
@@ -226,10 +231,21 @@
 .dove i{width:100%;height:100%}
 
 /* Weak phones: no costly shadows. Reduced motion: an ordinary page without pinned scenes. */
-.lite .film-leak{animation:none}.lite .corner,.lite .garland,.lite .wreath,.lite .silks i,.lite .dove,.lite .env>img{filter:none!important}
+:is(.lite,[data-calm="2"]) .film-leak{animation:none}:is(.lite,[data-calm="2"]) .corner,:is(.lite,[data-calm="2"]) .garland,:is(.lite,[data-calm="2"]) .wreath,:is(.lite,[data-calm="2"]) .silks i,:is(.lite,[data-calm="2"]) .dove,:is(.lite,[data-calm="2"]) .env>img{filter:none!important}
 .flat .scene,.flat .pin,.flat .scene-letter,.flat .scene-rsvp{height:auto;min-height:0}.flat .pin{position:relative;padding:9svh 0;gap:20px}.flat .pin>.paper,.flat .pin>.map{grid-area:auto}
 .flat .scene-hero .pin{height:100svh;padding:0}.flat .env-pin,.flat .dove,.flat .chain,.flat .garland{display:none}
 .flat .map{height:auto;width:86%}.flat .silks{display:none}.flat .scene{margin-top:0}.flat .letter{margin-top:0}.flat .scene-letter{padding:8svh 0}.flat .scene-finale .pin{padding:22svh 0}
 .flat .road-glow{opacity:.8}
 @media(max-width:350px){.step{gap:8px;grid-template-columns:1fr 56px 1fr}.step p{font-size:13px}.wreath-in h2{font-size:15px}}
 @media(max-height:700px){.scene-date .fit{padding-top:26px}.pin .date-card{padding:26px 20px 18px}.date-card .ornament,.venue-card .ornament,.dress-card .ornament{display:none}.date-card .calendar-grid span{aspect-ratio:1.5}.date-card .calendar-grid .marked{aspect-ratio:1;width:72%;margin:auto}.date-card h2{font-size:27px;margin-bottom:4px}.date-big{font-size:60px}.date-caption{margin:6px 0 4px}.month{font-size:20px;margin-bottom:2px}.date-card .solid{margin-top:8px;min-height:44px}.pin .venue-card{padding:14px 16px 12px;margin-bottom:10px}.venue-card h2{font-size:22px}.venue-card .venue-name{font-size:28px}.venue-card .map-action{margin-top:8px}}
+
+/* Average phones (and strong ones that start to lag): blur filters and blending over moving pictures cost the most and show the least. */
+:is(.medium,.lite,[data-calm]) :is(.corner,.garland,.wreath,.silks i,.dove,.env>img,.watch,.scroll){filter:none!important}
+:is(.medium,.lite,[data-calm]) :is(.rays,.core,.film-leak,.hall-light,.lights){mix-blend-mode:normal!important}
+:is(.medium,.lite,[data-calm]) .portal .bird{filter:none}:is(.medium,.lite,[data-calm]) .silks b:after{display:none}
+:is(.medium,.lite,[data-calm]) :is(.paper h2,.day h2,.cover-couple),:is(.medium,.lite,[data-calm]) .env-glow:before,:is(.medium,.lite,[data-calm]) .bye .signature b{animation:none!important}
+.bye .signature b,.day h2,.paper h2{text-shadow:none}
+:is(.medium,.lite,[data-calm]) .hero h1 :is(.ltr,.amp) b{animation:letter-in 1.1s cubic-bezier(.2,.9,.25,1) both}
+:is(.medium,.lite,[data-calm]) .rsvp[data-on] h2,:is(.medium,.lite,[data-calm]) .letter[data-live] h2[data-on]{animation:h-in 1s .1s cubic-bezier(.2,1,.3,1) backwards!important}
+.shell[data-quality="lite"] .medal{background-image:url('/media/scene/s/icons.webp')}.shell[data-quality="lite"] :is(.dove i,.mail>i,.bird i){background-image:url('/media/scene/s/dove.webp')}
+[data-tapped] .cover:not(.playing) .seal-caption{animation:heard 1s ease-in-out infinite alternate}@keyframes heard{to{opacity:.35}}

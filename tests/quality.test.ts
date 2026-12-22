@@ -19,18 +19,19 @@ test('device tiers follow S1',()=>{
 
 test('network caps follow S2',()=>{
  assert.equal(networkCap({reducedMotion:false,effectiveType:'4g',downlink:10}),'ultra');
- assert.equal(networkCap({reducedMotion:false,effectiveType:'3g'}),'medium');
- assert.equal(networkCap({reducedMotion:false,effectiveType:'4g',downlink:1.2}),'medium');
+ assert.equal(networkCap({reducedMotion:false,effectiveType:'3g'}),'lite');
+ assert.equal(networkCap({reducedMotion:false,effectiveType:'4g',downlink:1.2}),'lite');
  assert.equal(networkCap({reducedMotion:false,effectiveType:'2g'}),'lite');
  assert.equal(networkCap({reducedMotion:false,saveData:true}),'lite');
  assert.equal(networkCap({reducedMotion:false,measuredMbps:1.5}),'medium');
  assert.equal(networkCap({reducedMotion:false,measuredMbps:0.6}),'lite');
+ assert.equal(networkCap({reducedMotion:false,measuredMbps:3}),'medium');
  assert.equal(networkCap({reducedMotion:false,measuredMbps:6}),'ultra');
 });
 
 test('final tier is the lower of phone and network',()=>{
  assert.equal(autoTier({...strongAndroid,effectiveType:'4g',downlink:10}),'ultra');
- assert.equal(autoTier({...strongAndroid,effectiveType:'3g'}),'medium');
+ assert.equal(autoTier({...strongAndroid,effectiveType:'3g'}),'lite');
  assert.equal(autoTier({...strongIphone,measuredMbps:1.6}),'medium');
  assert.equal(autoTier({...strongIphone,measuredMbps:0.5}),'lite');
  assert.equal(autoTier({...midPhone,effectiveType:'4g',downlink:20}),'medium');
