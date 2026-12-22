@@ -3,15 +3,15 @@ import type {Tier} from './quality';
  * One canvas over the whole invitation: falling white rose petals, gold dust, petal storms between
  * scenes and the two interlocked golden rings of the finale. Decoration only: never takes input.
  */
-type Bit={x:number;y:number;vx:number;vy:number;s:number;a:number;va:number;f:number;vf:number;k:number;life:number;fade:number;gold:boolean;delay:number;drag:number};
+type Bit={x:number;y:number;vx:number;vy:number;s:number;a:number;va:number;f:number;vf:number;k:number;life:number;fade:number;gold:boolean;delay:number;drag:number;grow:number};
 type Dust={ring:number;t:number;off:number;sx:number;sy:number;s:number;p:number};
-export type Fx={ambient(petals:boolean,dust:boolean):void;storm(power?:number):void;burst(x:number,y:number,n:number,power?:number):void;sparks(x:number,y:number,n:number,power?:number):void;trail(x:number,y:number):void;lanterns(on:boolean):void;rings(form:number,cx:number,cy:number,r:number,alpha:number):void;wind(v:number):void;destroy():void};
+export type Fx={ambient(petals:boolean,dust:boolean):void;storm(power?:number):void;burst(x:number,y:number,n:number,power?:number):void;sparks(x:number,y:number,n:number,power?:number):void;trail(x:number,y:number):void;lanterns(on:boolean):void;bloom(x:number,y:number,n:number):void;rings(form:number,cx:number,cy:number,r:number,alpha:number):void;wind(v:number):void;destroy():void};
 const TAU=Math.PI*2,rnd=(a:number,b:number)=>a+Math.random()*(b-a),clamp=(v:number)=>Math.max(0,Math.min(1,v));
 
 export function createFx(canvas:HTMLCanvasElement,tier:Tier,still:boolean):Fx{
  const ctx=canvas.getContext('2d');
  const none=()=>{};
- if(!ctx||still)return {ambient:none,storm:none,burst:none,sparks:none,trail:none,lanterns:none,rings:none,wind:none,destroy:none};
+ if(!ctx||still)return {ambient:none,storm:none,burst:none,sparks:none,trail:none,lanterns:none,bloom:none,rings:none,wind:none,destroy:none};
  const sheet=new Image();sheet.src='/media/scene/petals.webp';
  const glow=document.createElement('canvas');glow.width=glow.height=48;
  {const g=glow.getContext('2d')!,q=g.createRadialGradient(24,24,0,24,24,24);q.addColorStop(0,'#fffdf0');q.addColorStop(.16,'#ffe9ae');q.addColorStop(.45,'#e9b95a55');q.addColorStop(1,'#e9b95a00');g.fillStyle=q;g.fillRect(0,0,48,48)}
@@ -24,7 +24,7 @@ export function createFx(canvas:HTMLCanvasElement,tier:Tier,still:boolean):Fx{
  let petals:Bit[]=[],dust:Bit[]=[],shots:Bit[]=[];
  let lamps:{x:number;y:number;s:number;p:number}[]=[],ring={form:0,cx:0,cy:0,r:0,alpha:0};
  const gold:Dust[]=Array.from({length:Math.round(300*rich)+70},(_,i)=>({ring:i%2,t:Math.random()*TAU,off:(Math.random()+Math.random()-1)*.09,sx:Math.random(),sy:Math.random(),s:rnd(4,12),p:rnd(0,TAU)}));
- const make=(o:Partial<Bit>):Bit=>({x:0,y:0,vx:0,vy:1,s:14,a:rnd(0,TAU),va:rnd(-.03,.03),f:rnd(0,TAU),vf:rnd(.02,.06),k:Math.floor(rnd(0,6)),life:1,fade:0,gold:false,delay:0,drag:1,...o});
+ const make=(o:Partial<Bit>):Bit=>({x:0,y:0,vx:0,vy:1,s:14,a:rnd(0,TAU),va:rnd(-.03,.03),f:rnd(0,TAU),vf:rnd(.02,.06),k:Math.floor(rnd(0,6)),life:1,fade:0,gold:false,delay:0,drag:1,grow:1,...o});
  const petal=(top:boolean)=>{const near=Math.random()**2;return make({x:rnd(-.1,1.1)*w,y:top?rnd(-120,-20):rnd(-h*.2,h),vx:rnd(-.35,.35),vy:.45+near*1.1,s:6+near*12})};
  const mote=()=>make({x:rnd(0,w),y:rnd(0,h),vx:rnd(-.12,.12),vy:rnd(-.32,-.06),s:rnd(4,12),gold:true});
  function fit(){const b=canvas.getBoundingClientRect();w=b.width||1;h=b.height||1;const W=Math.round(w*dpr),H=Math.round(h*dpr);if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}}
@@ -65,7 +65,7 @@ export function createFx(canvas:HTMLCanvasElement,tier:Tier,still:boolean):Fx{
   ctx!.globalCompositeOperation='source-over';
   shots=shots.filter(b=>{
    if(b.delay>0){b.delay-=dt;blank=false;return true}
-   b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=b.fade*dt;b.vx*=b.drag**dt;if(b.drag<1)b.vy=b.gold?b.vy*.965**dt:Math.min(2.4,b.vy+.09*dt);
+   b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=b.fade*dt;b.vx*=b.drag**dt;if(b.grow>1){b.vy*=b.drag**dt;b.s*=b.grow**dt}if(b.drag<1)b.vy=b.gold?b.vy*.965**dt:Math.min(2.4,b.vy+.09*dt);
    if(b.life<=0||b.y>h+200||b.x>w*1.7||b.x<-w*.7)return false;
    if(b.gold)ctx!.globalCompositeOperation='lighter';draw(b,now,dt,1);ctx!.globalCompositeOperation='source-over';return true;
   });
@@ -79,6 +79,8 @@ export function createFx(canvas:HTMLCanvasElement,tier:Tier,still:boolean):Fx{
   storm(power=1){if(!room())return;const n=Math.round((130*rich+22)*power);for(let i=0;i<n;i++){const big=Math.random()**2,left=i%2;shots.push(make({x:left?-rnd(.05,.45)*w:rnd(1.05,1.45)*w,y:rnd(.1,1.2)*h,vx:(left?1:-1)*rnd(.014,.026)*w,vy:-rnd(.002,.011)*h,s:w*(.025+big*.105),va:rnd(-.08,.08),vf:rnd(.04,.11),delay:(i/n)*34,gold:i%5===0}))}},
   burst(x,y,n,power=6){if(!room())return;for(let i=0;i<n*(.4+rich*.6);i++){const a=rnd(0,TAU),v=rnd(.2,1)*power;shots.push(make({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-power*.5,s:rnd(7,18),fade:rnd(.006,.012),va:rnd(-.12,.12),drag:.975}))}},
   sparks(x,y,n,power=4){if(!room())return;for(let i=0;i<n*(.4+rich*.6);i++){const a=rnd(0,TAU),v=rnd(.1,1)*power;shots.push(make({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,s:rnd(4,12),fade:rnd(.012,.026),gold:true,drag:.965}))}},
+  // Petals fly out of the light towards the guest: they speed up and grow as they come near.
+  bloom(x,y,n){if(!room())return;for(let i=0;i<n*(.35+rich*.65);i++){const a=rnd(0,TAU),v=rnd(.8,3.4);shots.push(make({x:x+Math.cos(a)*8,y:y+Math.sin(a)*12,vx:Math.cos(a)*v,vy:Math.sin(a)*v*1.35,s:rnd(3,7),fade:rnd(.008,.013),va:rnd(-.09,.09),vf:rnd(.03,.09),drag:1.03,grow:rnd(1.017,1.032),delay:rnd(0,24),gold:i%4===0}))}},
   trail(x,y){if(room())shots.push(make({x:x+rnd(-8,8),y:y+rnd(-8,8),vx:rnd(-.2,.2),vy:rnd(0,.4),s:rnd(3,9),fade:.018,gold:true,drag:.99}))},
   // Lanterns keep to the sides so that the names stay readable; only small, distant ones cross the middle.
   lanterns(on){if(on===lampsOn)return;lampsOn=on;if(on&&!lamps.length)lamps=Array.from({length:Math.round(12*rich)+5},(_,i)=>{const near=i%3===0,side=i%2?rnd(.02,.2):rnd(.8,.98);return{x:(near?side:rnd(.05,.95))*w,y:h*(1.03+rnd(0,.6)),s:near?rnd(30,46):rnd(11,20),p:rnd(0,TAU)}})},

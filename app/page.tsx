@@ -5,6 +5,7 @@ import {DemoActions} from './demo-actions';
 import {autoTier,lower,measureMbps,prefersNativeVideo,readEnv,type Tier} from './quality';
 import {createFx,type Fx} from './fx';
 import {mountStage,sealReply} from './stage';
+import {mountOpening} from './opening';
 import {readPersonal,readPublishedText,invitationAdmin,invitationSiteId,type Localized} from './personal';
 type Reply={name:string;attend:'yes'|'no';people:number;note:string};
 import {readPersonalInvitation,trackInvitation,sendReply,readInvitationId,settingsUrl} from './invitation-api';
@@ -44,7 +45,7 @@ export default function Home(){
  const [personalId,setPersonalId]=useState<string|null>(null),[personalLoad,setPersonalLoad]=useState<'ready'|'loading'|'error'>('ready'),[saving,setSaving]=useState(false),[saveError,setSaveError]=useState(false);
  const hasReplied=useRef(false),requestLock=useRef(false),publicReplyId=useRef<string|null>(null);
  const opening=useRef<HTMLVideoElement>(null),story=useRef<HTMLVideoElement>(null),film=useRef<HTMLElement>(null),audio=useRef<HTMLAudioElement>(null),wanted=useRef(false),fade=useRef(0),timer=useRef<ReturnType<typeof setTimeout>|null>(null),watchdog=useRef<ReturnType<typeof setTimeout>|null>(null),phase=useRef('cover'),replyKey=useRef('s3.reply'),storyBlob=useRef<{ctrl?:AbortController;url?:string}>({}),manual=useRef(false),tierRef=useRef<Tier>('medium'),directRetry=useRef(false),slowSeeks=useRef(0);
- const shell=useRef<HTMLElement>(null),dustCanvas=useRef<HTMLCanvasElement>(null),fx=useRef<Fx|null>(null),veil=useRef<HTMLDivElement>(null);
+ const shell=useRef<HTMLElement>(null),dustCanvas=useRef<HTMLCanvasElement>(null),fx=useRef<Fx|null>(null),veil=useRef<HTMLDivElement>(null),portal=useRef<HTMLDivElement>(null);
  const [flat,setFlat]=useState(false);
  tierRef.current=tier;
  const d=useMemo(()=>dict(lang),[lang]),[groom,bride]=wedding.names[lang];
@@ -108,6 +109,7 @@ export default function Home(){
  // Decoration layer: petals and gold dust above every stage, scroll scenes after the reveal.
  useEffect(()=>{setFlat(reducedMotion())},[]);
  useEffect(()=>{if(!tierKnown||!dustCanvas.current)return;const f=createFx(dustCanvas.current,tierRef.current,reducedMotion());fx.current=f;f.ambient(phase.current==='open',true);return()=>{f.destroy();fx.current=null}},[tierKnown,tier]);
+ useEffect(()=>{const el=shell.current,f=fx.current,v=opening.current,layer=portal.current;if(stage!=='opening'||!el||!f||!v||!layer||reducedMotion())return;return mountOpening(el,layer,v,f,tierRef.current==='lite',reveal)},[stage]);
  useEffect(()=>{
   const el=shell.current,f=fx.current;if(!el||!f||!tierKnown||reducedMotion())return;
   f.ambient(stage==='open',true);
@@ -147,7 +149,7 @@ export default function Home(){
  function calendar(){const content=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sakinah//S3//EN','BEGIN:VEVENT','UID:s3-wedding-20270814@sakinah.day','DTSTAMP:20261221T120000Z','DTSTART:20270814T110000Z','DTEND:20270814T150000Z','SUMMARY:'+groom+' & '+bride,'LOCATION:Ала-Тоо, Бишкек','END:VEVENT','END:VCALENDAR'].join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:'text/calendar;charset=utf-8'}));a.download='sakinah-wedding.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
  return <main ref={shell} className={'shell '+tier+(flat?' flat':'')} data-stage={stage} data-quality={tier}>
  <audio ref={audio} src={media+'music.m4a'} preload="none" loop/>
- <canvas ref={dustCanvas} className="fx" aria-hidden="true"/><div ref={veil} className="veil" aria-hidden="true"/>
+ <canvas ref={dustCanvas} className="fx" aria-hidden="true"/><div ref={veil} className="veil" aria-hidden="true"/><div ref={portal} className="portal" aria-hidden="true"><i className="core"/><i className="rays"/>{[0,1,2].map(i=><i className="wave" key={i}/>)}{[0,1,2,3,4,5,6].map(i=><i className="bird" key={i}><i/></i>)}<i className="whiteout"/></div>
  <header className="top">
  <button type="button" className="pill lang-pill" aria-label={d.language} aria-haspopup="dialog" aria-expanded={menu==='language'} onClick={()=>setMenu(menu==='language'?null:'language')}>{lang.toUpperCase()} <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3"/></svg></button>
  <div className="header-spacer"/>
