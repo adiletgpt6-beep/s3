@@ -25,13 +25,26 @@ export function isTemplateDemo(url:URL,siteId=invitationSiteId){
 
 export function DemoActions({lang}:{lang:Lang}){
  const [show,setShow]=useState(false);
+ const [away,setAway]=useState(false);
  useEffect(()=>{setShow(isTemplateDemo(new URL(window.location.href)))},[]);
+ // Step aside while the guest reads down, come back on scroll up.
+ useEffect(()=>{
+  let from=window.scrollY;
+  const onScroll=()=>{
+   const y=window.scrollY;
+   if(y>=40&&Math.abs(y-from)<12)return;
+   setAway(y>=40&&y>from);
+   from=y;
+  };
+  window.addEventListener('scroll',onScroll,{passive:true});
+  return ()=>window.removeEventListener('scroll',onScroll);
+ },[]);
  if(!show)return null;
  const d=labels[lang];
  const back=new URL(CATALOG);back.searchParams.set('lang',lang);
  const sample=new URL(TEMPLATE_ORIGIN);sample.searchParams.set('lang',lang);
  const order='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(d.message+'\n'+sample.href);
- return <nav className="demo-bar" aria-label={d.catalog}>
+ return <nav className={away?'demo-bar is-away':'demo-bar'} aria-label={d.catalog}>
   <a href={back.href} className="demo-action demo-back" data-catalog-button>
    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
    <span>{d.catalog}</span>
