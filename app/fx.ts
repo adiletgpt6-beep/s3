@@ -5,21 +5,24 @@ import type {Tier} from './quality';
  */
 type Bit={x:number;y:number;vx:number;vy:number;s:number;a:number;va:number;f:number;vf:number;k:number;life:number;fade:number;gold:boolean;delay:number;drag:number};
 type Dust={ring:number;t:number;off:number;sx:number;sy:number;s:number;p:number};
-export type Fx={ambient(petals:boolean,dust:boolean):void;storm(power?:number):void;burst(x:number,y:number,n:number,power?:number):void;sparks(x:number,y:number,n:number,power?:number):void;trail(x:number,y:number):void;rings(form:number,cx:number,cy:number,r:number,alpha:number):void;wind(v:number):void;destroy():void};
+export type Fx={ambient(petals:boolean,dust:boolean):void;storm(power?:number):void;burst(x:number,y:number,n:number,power?:number):void;sparks(x:number,y:number,n:number,power?:number):void;trail(x:number,y:number):void;lanterns(on:boolean):void;rings(form:number,cx:number,cy:number,r:number,alpha:number):void;wind(v:number):void;destroy():void};
 const TAU=Math.PI*2,rnd=(a:number,b:number)=>a+Math.random()*(b-a),clamp=(v:number)=>Math.max(0,Math.min(1,v));
 
 export function createFx(canvas:HTMLCanvasElement,tier:Tier,still:boolean):Fx{
  const ctx=canvas.getContext('2d');
  const none=()=>{};
- if(!ctx||still)return {ambient:none,storm:none,burst:none,sparks:none,trail:none,rings:none,wind:none,destroy:none};
+ if(!ctx||still)return {ambient:none,storm:none,burst:none,sparks:none,trail:none,lanterns:none,rings:none,wind:none,destroy:none};
  const sheet=new Image();sheet.src='/media/scene/petals.webp';
  const glow=document.createElement('canvas');glow.width=glow.height=48;
  {const g=glow.getContext('2d')!,q=g.createRadialGradient(24,24,0,24,24,24);q.addColorStop(0,'#fffdf0');q.addColorStop(.16,'#ffe9ae');q.addColorStop(.45,'#e9b95a55');q.addColorStop(1,'#e9b95a00');g.fillStyle=q;g.fillRect(0,0,48,48)}
+ // A paper sky lantern, lit from below.
+ const lamp=document.createElement('canvas');lamp.width=96;lamp.height=128;
+ {const g=lamp.getContext('2d')!,q=g.createRadialGradient(48,92,4,48,70,60);q.addColorStop(0,'#fffbe0');q.addColorStop(.3,'#ffdc8a');q.addColorStop(.75,'#e29a3c');q.addColorStop(1,'#9c5a1e');g.fillStyle=q;g.beginPath();g.moveTo(30,108);g.bezierCurveTo(8,62,14,14,48,12);g.bezierCurveTo(82,14,88,62,66,108);g.closePath();g.fill();g.strokeStyle='#fff0c266';g.lineWidth=1.5;for(const x of [30,48,66]){g.beginPath();g.moveTo(48,12);g.quadraticCurveTo(x*1.7-34,60,36+(x-30)/1.5,108);g.stroke()}g.fillStyle='#fffbe6';g.beginPath();g.ellipse(48,108,18,4.5,0,0,TAU);g.fill()}
  const rich=tier==='ultra'?1:tier==='medium'?.6:.3;
  let limit=Math.round(9*rich)+3,dustLimit=Math.round(30*rich)+6,dpr=Math.min(devicePixelRatio||1,tier==='ultra'?2:tier==='medium'?1.5:1);
- let w=1,h=1,raf=0,last=0,slow=0,gust=0,petalsOn=false,dustOn=false,blank=true;
+ let w=1,h=1,raf=0,last=0,slow=0,gust=0,petalsOn=false,lampsOn=false,dustOn=false,blank=true;
  let petals:Bit[]=[],dust:Bit[]=[],shots:Bit[]=[];
- const ring={form:0,cx:0,cy:0,r:0,alpha:0};
+ let lamps:{x:number;y:number;s:number;p:number}[]=[],ring={form:0,cx:0,cy:0,r:0,alpha:0};
  const gold:Dust[]=Array.from({length:Math.round(300*rich)+70},(_,i)=>({ring:i%2,t:Math.random()*TAU,off:(Math.random()+Math.random()-1)*.09,sx:Math.random(),sy:Math.random(),s:rnd(4,12),p:rnd(0,TAU)}));
  const make=(o:Partial<Bit>):Bit=>({x:0,y:0,vx:0,vy:1,s:14,a:rnd(0,TAU),va:rnd(-.03,.03),f:rnd(0,TAU),vf:rnd(.02,.06),k:Math.floor(rnd(0,6)),life:1,fade:0,gold:false,delay:0,drag:1,...o});
  const petal=(top:boolean)=>{const near=Math.random()**2;return make({x:rnd(-.1,1.1)*w,y:top?rnd(-120,-20):rnd(-h*.2,h),vx:rnd(-.35,.35),vy:.45+near*1.1,s:6+near*12})};
@@ -33,7 +36,7 @@ export function createFx(canvas:HTMLCanvasElement,tier:Tier,still:boolean):Fx{
  }
  function frame(now:number){
   raf=requestAnimationFrame(frame);const dt=Math.min(50,now-last||16)/16.67;last=now;gust*=.93**dt;
-  if(!petalsOn&&!dustOn&&!shots.length&&ring.alpha<=0&&blank)return;
+  if(!petalsOn&&!dustOn&&!shots.length&&!lamps.length&&ring.alpha<=0&&blank)return;
   // A phone that cannot keep up gets fewer particles, never a frozen page.
   slow=dt>2.2?slow+1:Math.max(0,slow-.3);
   if(slow>40){limit=Math.max(4,Math.floor(limit*.6));dustLimit=Math.max(4,Math.floor(dustLimit*.6));petals.length=Math.min(petals.length,limit);dust.length=Math.min(dust.length,dustLimit);if(gold.length>120)gold.length=Math.floor(gold.length*.7);dpr=Math.max(1,dpr*.75);fit();slow=0}
@@ -45,6 +48,8 @@ export function createFx(canvas:HTMLCanvasElement,tier:Tier,still:boolean):Fx{
    if(b.y>h+30||b.x<-50||b.x>w+50){if(!petalsOn)return false;Object.assign(b,petal(true))}else if(b.y<-140)b.y=h+20;
    draw(b,now,dt,b.s>17?.95:.8);return true;
   });
+  lamps=lamps.filter(b=>{b.y-=(.5+b.s*.026)*dt;b.x+=Math.sin(now*.0006+b.p)*.22*dt;if(b.y<-b.s*2){if(!lampsOn)return false;b.y=h+b.s*2}if(!lampsOn&&b.y>h)return false;blank=false;
+   const a=(.82+.18*Math.sin(now*.006+b.p*5))*(lampsOn?1:.5),r=b.s*2.1;ctx!.globalAlpha=a*.5;ctx!.drawImage(glow,b.x-r,b.y-r+b.s*.2,r*2,r*2);ctx!.globalAlpha=a;ctx!.save();ctx!.translate(b.x,b.y);ctx!.rotate(Math.sin(now*.0008+b.p)*.09);ctx!.drawImage(lamp,-b.s*.6,-b.s*.8,b.s*1.2,b.s*1.6);ctx!.restore();return true});
   ctx!.globalCompositeOperation='lighter';
   dust=dust.filter(b=>{b.x+=b.vx*dt;b.y+=(b.vy-gust*.5)*dt;if(b.y<-15||b.y>h+15||b.x<-15||b.x>w+15){if(!dustOn)return false;Object.assign(b,mote(),{y:b.y<0?h+10:-10})}draw(b,now,dt,.75);return true});
   if(ring.alpha>0){
@@ -75,6 +80,8 @@ export function createFx(canvas:HTMLCanvasElement,tier:Tier,still:boolean):Fx{
   burst(x,y,n,power=6){if(!room())return;for(let i=0;i<n*(.4+rich*.6);i++){const a=rnd(0,TAU),v=rnd(.2,1)*power;shots.push(make({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-power*.5,s:rnd(7,18),fade:rnd(.006,.012),va:rnd(-.12,.12),drag:.975}))}},
   sparks(x,y,n,power=4){if(!room())return;for(let i=0;i<n*(.4+rich*.6);i++){const a=rnd(0,TAU),v=rnd(.1,1)*power;shots.push(make({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,s:rnd(4,12),fade:rnd(.012,.026),gold:true,drag:.965}))}},
   trail(x,y){if(room())shots.push(make({x:x+rnd(-8,8),y:y+rnd(-8,8),vx:rnd(-.2,.2),vy:rnd(0,.4),s:rnd(3,9),fade:.018,gold:true,drag:.99}))},
+  // Lanterns keep to the sides so that the names stay readable; only small, distant ones cross the middle.
+  lanterns(on){if(on===lampsOn)return;lampsOn=on;if(on&&!lamps.length)lamps=Array.from({length:Math.round(12*rich)+5},(_,i)=>{const near=i%3===0,side=i%2?rnd(.02,.2):rnd(.8,.98);return{x:(near?side:rnd(.05,.95))*w,y:h*(1.03+rnd(0,.6)),s:near?rnd(30,46):rnd(11,20),p:rnd(0,TAU)}})},
   rings(form,cx,cy,r,alpha){Object.assign(ring,{form,cx,cy,r,alpha})},
   destroy(){cancelAnimationFrame(raf);resize.disconnect();document.removeEventListener('visibilitychange',wake);ctx!.setTransform(1,0,0,1,0,0);ctx!.clearRect(0,0,canvas.width,canvas.height)}
  };

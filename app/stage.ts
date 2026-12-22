@@ -20,18 +20,18 @@ function put(el:HTMLElement|null,p:Pose){
 type Track={el:HTMLElement;top:number;size:number;near:boolean;run:(u:number,end:number)=>void};
 // The dove leads the guest: [scene, screens past its top, x, y, scale].
 const ROUTE:[string,number,number,number,number][]=[
- ['hero',.12,-.3,.42,.9],['hero',.75,.5,.2,1.15],['letter',-.05,.84,.2,.8],['letter',.6,1.35,.05,.7],
- ['date',-.55,1.3,.5,1],['date',-.1,.2,.17,.85],['date',.6,-.35,.08,.8],
- ['count',-.5,-.3,.6,1],['count',.1,.5,.87,.95],['count',1,1.35,.7,1],
- ['program',.1,1.3,.2,.9],['program',1,.84,.93,.75],['venue',-.5,1.25,.5,.9],['venue',0,.5,.2,.8],
- ['dress',-.45,1.3,.35,1],['dress',.35,.5,.955,.62],['dress',1.1,-.35,.6,1],
- ['finale',-.6,-.3,.5,1.2],['finale',.15,.8,.13,.85],['finale',.8,.72,.15,.8],
+ ['hero',.05,-.3,.42,.9],['hero',.45,.5,.2,1.15],['letter',-.3,.84,.2,.8],['letter',.3,1.35,.05,.7],
+ ['date',-.5,1.3,.5,1],['date',-.1,.2,.17,.85],['date',.35,-.35,.08,.8],
+ ['count',-.5,-.3,.6,1],['count',.05,.5,.87,.95],['count',.5,1.35,.7,1],
+ ['program',-.2,1.3,.2,.9],['program',.5,.84,.93,.75],['venue',-.5,1.25,.5,.9],['venue',0,.5,.2,.8],
+ ['dress',-.45,1.3,.35,1],['dress',.25,.86,.5,.75],['dress',.8,-.35,.6,1],
+ ['finale',-.6,-.3,.5,1.2],['finale',.1,.8,.13,.85],['finale',.4,.72,.15,.8],
 ];
 export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
  const $=(k:string)=>shell.querySelector<HTMLElement>(`[data-m="${k}"]`),$$=(k:string)=>[...shell.querySelectorAll<HTMLElement>(`[data-m="${k}"]`)];
  const scene=(k:string)=>shell.querySelector<HTMLElement>(`[data-scene="${k}"]`);
  const view={w:390,h:800,y:scrollY,speed:0};let t=0,dirty=true;
- const tracks:Track[]=[],by:Record<string,Track>={},measures:(()=>void)[]=[],ticks:((dt:number)=>void)[]=[];
+ const tracks:Track[]=[],by:Record<string,Track>={},measures:(()=>void)[]=[],ticks:((dt:number)=>void)[]=[],undo:(()=>void)[]=[];
  const track=(k:string,run:Track['run'])=>{const el=scene(k);if(el)tracks.push(by[k]={el,top:0,size:1,near:false,run})};
  /** Runs once when the guest passes a point downwards; re-arms when they go back up. */
  const once=(fn:()=>void)=>{let done=false;return (on:boolean)=>{if(on&&!done){done=true;if(!dirty)fn()}else if(!on)done=false}};
@@ -43,39 +43,50 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
  {// Names open into petals and the camera flies between the roses.
   const letters=$$('letter-of-name'),low=$('corner-a'),high=$('corner-b'),copy=$$('hero-copy'),blow=once(()=>fx.storm(1));
   track('hero',u=>{
-   letters.forEach((l,i)=>{const k=quick(u,.16+((i*7)%11)*.018,.78+((i*5)%7)*.02),side=((i*37)%19)/9-1;put(l,{x:side*view.w*.5*k,y:-view.h*(.12+((i*13)%7)*.05)*k,r:side*120*k,ry:k*160,s:1+k*.5,o:1-k})});
-   copy.forEach((c,i)=>put(c,{y:-u*view.h*(.1+i*.04),o:1-span(u,.08+i*.05,.42+i*.05)}));
-   const sway=Math.sin(t*.7)*1.1,f=quick(u,0,1.05);
-   put(low,{x:-view.w*.75*f,y:view.h*.22*f,r:sway-14*f,s:1+f*1.5,o:1-span(u,.75,1.05)});
-   put(high,{x:view.w*.75*f,y:-view.h*.24*f,r:180+sway+14*f,s:1+f*1.3,o:1-span(u,.75,1.05)});
-   blow(u>.3);
+   letters.forEach((l,i)=>{const k=quick(u,.1+((i*7)%11)*.012,.55+((i*5)%7)*.015),side=((i*37)%19)/9-1;put(l,{x:side*view.w*.5*k,y:-view.h*(.12+((i*13)%7)*.05)*k,r:side*120*k,ry:k*160,s:1+k*.5,o:1-k})});
+   copy.forEach((c,i)=>put(c,{y:-u*view.h*(.1+i*.04),o:1-span(u,.05+i*.03,.3+i*.03)}));
+   const sway=Math.sin(t*.7)*1.1,f=quick(u,0,.75);
+   put(low,{x:-view.w*.75*f,y:view.h*.22*f,r:sway-14*f,s:1+f*1.5,o:1-span(u,.5,.75)});
+   put(high,{x:view.w*.75*f,y:-view.h*.24*f,r:180+sway+14*f,s:1+f*1.3,o:1-span(u,.5,.75)});
+   blow(u>.2);
   });
  }
  {// The emerald envelope arrives, its cameo seal gives way and the letter rises out of it.
+  const glow=$('env-glow'),lines=[...shell.querySelectorAll<HTMLElement>('[data-ink]')];let opened=0,pen=0;
   const env=$('env'),seal=$('env-seal'),card=$('letter-card');let height=0;
-  measures.push(()=>{height=card?.offsetHeight||0});
-  const crack=once(()=>{const [x,y]=middle(seal);fx.sparks(x,y,46,6);fx.burst(x,y,16,5)});
-  track('letter',u=>{
-   const c=come(u,-.75,-.05),fall=quick(u,.72,1.3),float=Math.sin(t*1.1)*4*(1-fall);
+  measures.push(()=>{height=card?.offsetHeight||0});if(card)card.dataset.live='';undo.push(()=>{delete card?.dataset.live});
+  const crack=once(()=>{const [x,y]=middle(seal);fx.sparks(x,y,90,8);fx.burst(x,y-view.h*.04,34,9);fx.storm(.22);opened=t});
+  // Gold follows the pen while the names are being signed.
+  ticks.push(()=>{if(!pen)return;const k=(t-pen)/1.15,sign=lines[lines.length-1];if(k>=1||!sign){pen=0;return}const b=sign.getBoundingClientRect(),l=shell.getBoundingClientRect().left;fx.trail(b.left-l+b.width*(.12+.76*k),b.top+b.height*.55)});
+  track('letter',(u,end)=>{
+   const c=come(u,-.75,-.05),fall=quick(u,.16,.62),slip=Math.max(0,u-(end-1))*view.h,float=Math.sin(t*1.1)*4*(1-fall);
    const y=view.h*(.55*c+1.05*fall)+float;
    put(env,{x:-view.w*.3*c,y,rx:c*50+fall*36,r:c*-16+fall*9,s:1-c*.3,o:1-span(fall,.8,1)});
-   const pop=clamp((u-.02)/.3);put(seal,{y:-view.h*.16*Math.sin(pop*Math.PI)+view.h*.5*pop*pop*pop,z:pop*120,ry:pop*300,r:pop*40,s:1+pop*.35,o:1-span(pop,.72,1)});
-   crack(u>.04);
+   const pop=clamp((u+.06)/.24);put(seal,{y:-view.h*.16*Math.sin(pop*Math.PI)+view.h*.5*pop*pop*pop,z:pop*120,ry:pop*300,r:pop*40,s:1+pop*.35,o:1-span(pop,.72,1)});
+   crack(u>-.04);
+   if(glow){const g=clamp((t-opened)/.5)*(1-.5*span(t-opened,.7,2.2));glow.style.opacity=(u>-.04?g*(1-span(fall,0,.5)):0).toFixed(3);glow.style.translate=`0 ${y.toFixed(1)}px`}
    if(card){
     // Paper stays inside the envelope until it has risen above its middle.
-    const top=(1-u)*view.h,mouth=view.h*.66+y,hidden=height-(mouth-top);
+    const top=(.6-u)*view.h,mouth=view.h*.66+y-slip,hidden=height-(mouth-top);
     card.style.clipPath=fall>=1||hidden<=0?'':`inset(-60px -60px ${Math.min(height,hidden).toFixed(1)}px -60px)`;
-    const k=span(u,.15,1);put(card,{rx:(1-k)*-16,s:.86+k*.14});
+    for(const l of lines)if(!l.dataset.on&&(fall>=1||top+l.offsetTop+Math.min(30,l.offsetHeight*.5)<Math.min(mouth,view.h*.92))){l.dataset.on='1';if(l===lines[lines.length-1])pen=t+.15}
+    const k=span(u,0,.5);put(card,{rx:(1-k)*-16,s:.86+k*.14});
    }
   });
  }
  {// Roses drop from above, the calendar swings in like a door and a gold ring closes around the day.
-  const garland=$('garland'),card=$('date-card'),ring=$('day-ring'),glint=once(()=>{const [x,y]=middle(ring);fx.sparks(x,y,40,4.5)});
+  const garland=$('garland'),card=$('date-card'),ring=$('day-ring'),big=$('date-big');
+  // The date plays by itself as soon as it is in sight: drums roll, days light up one by one, gold closes around the day.
+  let began=0,beat=0;if(card)card.dataset.live='';undo.push(()=>{delete card?.dataset.live;delete card?.dataset.on});
+  ticks.push(()=>{if(!began||beat>2)return;const s=t-began;
+   if(beat<1&&s>1.75){beat=1;const [x,y]=middle(big);fx.sparks(x,y,60,7)}
+   if(beat<2&&s>2.5){beat=2;const [x,y]=middle(ring);fx.sparks(x,y,90,8);fx.burst(x,y,30,8)}
+   if(s>3)beat=3});
   track('date',(u,end)=>{
    const c=come(u,-.62,.02),out=quick(u,end-1.12,end-.42),g=come(u,-.3,.3);
    put(garland,{y:Math.min(0,u)*view.h-view.h*.42*g-view.h*.4*out,o:span(u,-.4,-.3),r:Math.sin(t*.8)*.7,s:1.04+g*.1});
    put(card,{x:-view.w*1.05*c+view.w*1.1*out,ry:-78*c+72*out,z:-160*c,y:Math.sin(t*.9)*3});
-   const k=span(u,.12,.62);ring?.style.setProperty('--ring',String(1-k));glint(k>.97);
+   if(!began&&u>-.4){began=t;if(card)card.dataset.on='1'}
   });
  }
  {// The countdown wreath hangs on gold chains, swings with the scroll, then the guest flies through it.
@@ -89,15 +100,23 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
    swing?.style.setProperty('--chain',String(1-span(u,end-1.12,end-.95)));
   });
  }
- {// The programme unrolls between two rods; medallions spin into place one by one.
-  const roll=$('scroll'),paper=$('scroll-paper'),foot=$('rod-b'),items=$$('step');let height=1;
-  measures.push(()=>{height=paper?.offsetHeight||1});
+ {// The gold watch runs through the wedding day by itself: at every hour the thread reaches the next event and lights it.
+  const day=$('day'),watch=$('watch'),hour=$('hand-h'),minute=$('hand-m'),thread=$('thread'),bead=$('bead'),items=$$('step');
+  const hours=items.map(e=>{const [h,m]=(e.dataset.time||'0:0').split(':').map(Number);return h+m/60}),at=(i:number)=>.7+i*.36;let began=0,lit=0,spots:number[]=[],ended=false;
+  if(day)day.dataset.live='';undo.push(()=>{delete day?.dataset.live;items.forEach(e=>delete e.dataset.on)});
+  measures.push(()=>{spots=items.map(e=>e.offsetTop+e.offsetHeight/2)});
   track('program',(u,end)=>{
-   const c=come(u,-.6,-.05),open=span(u,-.12,.58)*(1-span(u,end-1.12,end-.55)),up=quick(u,end-.8,end-.3);
-   put(roll,{y:view.h*.5*c-view.h*.8*up,rx:c*46,s:1-c*.25});
-   if(paper)paper.style.clipPath=`inset(0 0 ${((1-open)*100).toFixed(2)}% 0)`;
-   if(foot)foot.style.transform=`translate3d(0,${((open-1)*height).toFixed(1)}px,0)`;
-   items.forEach((el,i)=>{const k=clamp((open-(.26+i*.13))/.2),q=1-land(k);el.style.setProperty('--spin',(q*-200).toFixed(1)+'deg');el.style.setProperty('--pop',Math.max(0,1-q).toFixed(3));el.style.setProperty('--show',k.toFixed(3));el.style.setProperty('--slide',(q*34).toFixed(1)+'px')});
+   const c=come(u,-.6,0),up=quick(u,end-1.05,end-.4);
+   put(day,{y:view.h*.6*c-view.h*.5*up,rx:c*38-up*30,s:1-c*.2,o:1-span(up,.6,1)});
+   if(watch)watch.style.rotate=(Math.sin(t*1.5)*2.4+c*30+clamp(view.speed,-40,40)*.15).toFixed(2)+'deg';
+   if(!began&&u>-.42)began=t;if(ended||!hours.length)return;
+   const s=began?t-began:0,n=hours.length;let h=mix(12,hours[0],span(s,.05,at(0))),y=spots[0]*span(s,.4,at(0));
+   for(let i=1;i<n;i++){const k=span(s,at(i)-.31,at(i));h+=(hours[i]-hours[i-1])*k;y+=(spots[i]-spots[i-1])*k}
+   if(hour)hour.style.transform=`rotate(${(h*30).toFixed(1)}deg)`;if(minute)minute.style.transform=`rotate(${(h*360).toFixed(1)}deg)`;
+   if(thread)thread.style.transform=`scaleY(${(y/Math.max(1,spots[n-1])).toFixed(4)})`;
+   if(bead){bead.style.transform=`translate(-50%,${y.toFixed(1)}px)`;bead.style.opacity=s>.4?'1':'0'}
+   while(lit<n&&s>=at(lit)){const e=items[lit++];e.dataset.on='1';if(u<end-.6){const [x,yy]=middle(e);fx.sparks(x,yy,lit===n?70:30,lit===n?7:4.500)}}
+   if(s>at(n-1)+.3)ended=true;
   });
  }
  const road=shell.querySelector<SVGPathElement>('[data-m="road"]'),svg=road?.ownerSVGElement,length=road?.getTotalLength()||0;let way=0,onMap=0;
@@ -105,35 +124,55 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
   const map=$('map'),lights=$('lights'),info=$('venue-card'),small={s:.87,y:0};
   // When the address rises, the whole map (with the hall) must fit above it on any screen.
   measures.push(()=>{if(!map||!info)return;const room=view.h-info.offsetHeight-18-10-64;small.s=Math.min(.87,room/map.offsetHeight);small.y=64+room/2-view.h/2});
-  const arrive=once(()=>{const [x,y]=middle(lights);fx.sparks(x,y,60,5.5)});
+  const hall=$('hall');let grown=0,room=1,shown=false;
+  measures.push(()=>{if(hall)room=Math.min(1,(small.s*(map?.offsetHeight||1)+34)/hall.offsetHeight)});
+  if(hall)hall.dataset.live='';undo.push(()=>{delete hall?.dataset.live;delete hall?.dataset.on});
+  const arrive=once(()=>{const [x,y]=middle(lights);fx.sparks(x,y,110,9);fx.burst(x,y,22,8)});
+  // The hall grows out of the map by itself as soon as the dove has reached it, then its gates open and the sign lights up.
+  ticks.push(dt=>{const on=way>.985&&!!by.venue?.near;if(!by.venue?.near)return;grown=clamp(grown+(on?dt/50:-dt/26));if(grown>.6&&!shown&&hall){shown=true;hall.dataset.on='1'}else if(grown<.05&&shown&&hall){shown=false;delete hall.dataset.on}});
   track('venue',(u,end)=>{
-   const c=come(u,-.65,.05),last=end-1,near=span(u,last-.62,last-.3);way=span(u,.05,last-.72);
+   const c=come(u,-.65,.05),last=end-1,near=span(u,last-.62,last-.3);way=span(u,-.2,last-.6);
    put(map,{y:view.h*.35*c+small.y*near,rx:62*c+Math.sin(t*.6)*1.2,r:-9*c,s:(1-c*.35)*mix(1,small.s,near)});
+   {const k=land(grown),m=map?.offsetHeight||1;put(hall,{y:mix(m*.38,mix(view.h*.04,small.y,near),clamp(k)),s:Math.max(.02,k)*mix(1,room,near)*.98,rx:(1-clamp(k))*55,o:span(grown,0,.18)})}
    if(road){road.style.strokeDashoffset=String(length*(1-way));road.style.opacity=way>.004?'1':'0'}
    if(lights)lights.style.opacity=(span(way,.93,1)*(.8+.2*Math.sin(t*2.4))).toFixed(3);
    put(info,{y:view.h*.6*come(u,last-.62,last-.18),rx:-30*come(u,last-.62,last-.18),o:span(u,last-.62,last-.45)});
-   onMap=span(u,-.15,.05)*(1-span(u,last-.35,last+.05));arrive(way>.985);
+   onMap=span(u,-.35,-.15)*(1-span(u,last-.35,last+.05));arrive(way>.985);
   });
  }
  {// Silk in the wedding colours falls from above.
-  const silks=$$('silk'),card=$('dress-card');
+  const silks=$$('silk'),card=$('dress-card'),drops=$$('drop');let began=0,fell=0;
+  if(card)card.dataset.live='';undo.push(()=>{delete card?.dataset.live;delete card?.dataset.on});
+  // Every colour falls off its silk as a drop and splashes into the card.
+  ticks.push(()=>{while(began&&fell<drops.length&&t-began>.62+fell*.17){const [x,y]=middle(drops[fell++]);fx.sparks(x,y,26,4.5);if(fell===drops.length)fx.burst(x-view.w*.3,y,20,7)}});
   track('dress',(u,end)=>{
-   const out=quick(u,end-1.1,end-.4);
+   const out=quick(u,end-1.1,end-.4);if(!began&&u>-.12&&card){began=t;card.dataset.on='1'}
    silks.forEach((s,i)=>{const k=land((u+.5-i*.07)/.55);s.style.transform=`translate3d(0,${(Math.min(0,u)*view.h-view.h*.9*out*(1+i%2*.2)).toFixed(1)}px,0) skewX(${(Math.sin(t*.9+i*.8)*1.1+clamp(view.speed,-30,30)*.09).toFixed(2)}deg) scaleY(${Math.max(0,k).toFixed(4)})`});
    put(card,{y:view.h*.5*come(u,-.3,.25)-view.h*.25*out,rx:-34*come(u,-.3,.25),o:span(u,-.35,0)*(1-span(u,end-.75,end-.45))});
   });
  }
  {// Night falls and the reply card stands up out of the dark.
   const card=$('rsvp-card'),night=$('night');
-  track('rsvp',(u,end)=>{fx.ambient(u<-.6||u>end-.5,true);const k=clamp((u+.95)/.7),q=1-land(k);if(k>=1){if(card){card.style.transform='';card.style.opacity='';card.style.visibility=''}}else put(card,{y:q*view.h*.22,rx:(1-k)*-42,s:1-(1-k)*.14});if(night)night.style.opacity=(span(u,-1,-.1)*.62).toFixed(3)});
+  if(card)card.dataset.live='';
+  const answer=(e:Event)=>{const i=e.target as HTMLInputElement;if(i.type!=='radio')return;const [x,y]=middle(i.parentElement);const yes=i===card?.querySelector('input[type=radio]');fx.sparks(x,y,yes?80:20,yes?8:3);if(yes){fx.burst(x,y,36,9);fx.storm(.25)}};
+  card?.addEventListener('change',answer);undo.push(()=>{card?.removeEventListener('change',answer);delete card?.dataset.live;delete card?.dataset.on});
+  const rise=once(()=>{const w=view.w;fx.sparks(w*.08,view.h*.45,50,7);fx.sparks(w*.92,view.h*.45,50,7)});
+  track('rsvp',(u,end)=>{fx.ambient(u<-.6||u>end-.5,true);if(u>-.5&&card&&!card.dataset.on)card.dataset.on='1';rise(u>-.5);const k=clamp((u+.95)/.7),q=1-land(k);if(k>=1){if(card){card.style.transform='';card.style.opacity='';card.style.visibility=''}}else put(card,{y:q*view.h*.22,rx:(1-k)*-42,s:1-(1-k)*.14});if(night)night.style.opacity=(span(u,-1,-.1)*.62).toFixed(3)});
  }
  {// Gold dust gathers into two interlocked rings above the names.
-  const card=$('bye');let shots=0,wait=0;const party=once(()=>{shots=7;wait=10;fx.storm(.3)});
-  ticks.push(dt=>{if(!shots)return;wait-=dt;if(wait>0)return;wait=22+Math.random()*16;shots--;const x=view.w*(.15+Math.random()*.7),y=view.h*(.12+Math.random()*.32);fx.sparks(x,y,56,6.5);fx.burst(x,y,8,5)});
+  // The names, scattered at the very beginning, come back together; rockets rise and lanterns fly off.
+  const card=$('bye'),names=$$('bye-letter'),flash=$('flash');let shots=0,wait=0,joined=0;const rockets:{x:number;y:number;to:number;v:number}[]=[];
+  const party=once(()=>{shots=9;wait=4;joined=t;fx.lanterns(true);fx.sparks(view.w/2,view.h*.31,130,10)});
+  ticks.push(dt=>{
+   if(shots&&(wait-=dt)<=0){wait=20+Math.random()*18;shots--;rockets.push({x:view.w*(.12+Math.random()*.76),y:view.h,to:view.h*(.08+Math.random()*.3),v:view.h*.021})}
+   for(let i=rockets.length;i--;){const r=rockets[i];r.y-=r.v*dt;r.v*=.988**dt;fx.trail(r.x,r.y);if(r.y<=r.to||r.v<1.5){rockets.splice(i,1);fx.sparks(r.x,r.y,90,8.5);fx.sparks(r.x,r.y,30,4);fx.burst(r.x,r.y,7,5)}}
+  });
   track('finale',(u,end)=>{
-   const form=clamp((u+.45)/1),r=Math.min(view.w*.2,view.h*.13),drop=Math.max(0,-u)*view.h*.35;
+   const form=clamp((u+.6)/.7),r=Math.min(view.w*.2,view.h*.13),drop=Math.max(0,-u)*view.h*.35;
    fx.rings(form,view.w/2,view.h*.31+drop,r*(1+span(form,.8,1)*.06),span(u,-.75,-.3));
-   put(card,{y:view.h*.24*(1-span(u,-.15,.4)),s:.9+.1*span(u,-.15,.4),o:span(u,-.1,.35)});party(u>Math.min(.42,end-1.05));
+   put(card,{y:view.h*.2*(1-span(u,-.4,.1)),o:span(u,-.45,-.1)});party(u>Math.min(.12,end-1.05));if(u<-.6)fx.lanterns(false);
+   names.forEach((l,i)=>{const k=1-span(u,-.4+((i*7)%11)*.012,-.02+((i*5)%7)*.02),side=((i*37)%19)/9-1;put(l,{x:side*view.w*.6*k,y:-view.h*(.2+((i*13)%7)*.06)*k,r:side*150*k,ry:k*180,s:1+k*.8,o:1-k})});
+   if(flash){const s=joined?t-joined:9;flash.style.opacity=(s<1.6?Math.sin(Math.min(1,s/.25)*Math.PI/2)*(1-span(s,.25,1.6))*.85:0).toFixed(3)}
   });
  }
  // The dove follows its route with a little inertia; over the map it flies along the road.
@@ -175,9 +214,9 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
  }
  const wake=()=>{cancelAnimationFrame(raf);if(!document.hidden){last=performance.now();raf=requestAnimationFrame(frame)}};
  // The keyboard only changes the window height: scenes use svh and must not jump under the guest's fingers.
- const ro=new ResizeObserver(measure);ro.observe(shell);$$('letter-card').concat($$('scroll-paper'),$$('fit')).forEach(e=>ro.observe(e));
+ const ro=new ResizeObserver(measure);ro.observe(shell);$$('letter-card').concat($$('day'),$$('fit')).forEach(e=>ro.observe(e));
  measure();wake();window.addEventListener('resize',measure);document.addEventListener('visibilitychange',wake);
- return()=>{cancelAnimationFrame(raf);ro.disconnect();probe.remove();fx.rings(0,0,0,0,0);window.removeEventListener('resize',measure);document.removeEventListener('visibilitychange',wake)};
+ return()=>{cancelAnimationFrame(raf);undo.forEach(f=>f());fx.lanterns(false);ro.disconnect();probe.remove();fx.rings(0,0,0,0,0);window.removeEventListener('resize',measure);document.removeEventListener('visibilitychange',wake)};
 }
 
 const wait=(ms:number)=>new Promise(r=>setTimeout(r,ms));
