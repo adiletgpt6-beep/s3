@@ -1,5 +1,6 @@
 import type {Fx} from './fx';
 import type {Stardust} from './stardust';
+import {reel} from './cinema';
 /**
  * Scroll director. Scenes are pinned with position:sticky; this file only moves things that are
  * already on the page (transform, opacity, clip-path), so without it the invitation is still complete.
@@ -46,29 +47,34 @@ export function mountStage(shell:HTMLElement,fx:Fx,dust:Stardust|null):()=>void{
  $$('fit').forEach(el=>measures.push(()=>{const k=Math.min(1,(view.h-Number(el.dataset.room||96))/Math.max(1,el.offsetHeight));fits.set(el,k);el.style.scale=String(k)}));
 
  {// Opening titles: golden dust writes the names over the film, they turn to gold, a flare runs over them, the roses open.
-  const letters=[...shell.querySelectorAll<HTMLElement>('.hero h1 b')];let s=-1,clock=0,shown=false,gone=false,place='';
+  const letters=[...shell.querySelectorAll<HTMLElement>('.hero h1 b')];let s=-1,clock=0,shown=false,gone=false,place='',cast=1.3;
+  // "Watch as a film" begins in the dark: the names turn to gold at the moment when the picture opens.
+  const dark=reel.shut>.9;
   // The line may move when a font arrives late: the grains then get new places while they are still in the air.
   const spot=()=>{const b=letters[0].getBoundingClientRect(),e=letters[letters.length-1].getBoundingClientRect();return [b.left,b.top,e.right,e.bottom].map(Math.round).join()};
-  const write=()=>{place=spot();return dust!.write(letters)};
-  if(dust&&letters.length&&scrollY<innerHeight*.2){
-   shell.dataset.title='dust';undo.push(()=>{delete shell.dataset.title;dust.blow(1)});
+  const write=()=>{place=spot();return dust?dust.write(letters):dark};
+  if((dust||dark)&&letters.length&&scrollY<innerHeight*.2){
+   shell.dataset.title='dust';undo.push(()=>{delete shell.dataset.title;dust?.blow(1)});
    void (document.fonts?.ready||Promise.resolve()).then(()=>{if(shell.dataset.title==='dust'){if(write())s=0;else delete shell.dataset.title}});
    ticks.push(()=>{
     // Real seconds: titles last as long on a slow phone. Whoever scrolls at once does not wait for them.
     const past=Math.min(.3,t-clock);clock=t;if(s<0||gone)return;const u=by.hero?(view.y-by.hero.top)/view.h:0;
-    s+=past*(u>.6?40:u>.03?4:1);if(!shown&&u<.03&&spot()!==place)write();dust.gather(clamp((s-.15)/1.75));
-    if(s>1.3&&!shown){shown=true;shell.dataset.title='gold'}
-    if(s>1.75)dust.blow(clamp((s-1.75)/1.7));if(s>3.6)gone=true;
+    s+=past*(u>.6?40:u>.03?4:1);if(!shown&&u<.03&&spot()!==place)write();dust?.gather(clamp((s-.15)/1.75));
+    if(!shown&&(dark?reel.shut<1:s>cast)){shown=true;cast=s;shell.dataset.title='gold'}
+    if(shown&&s>cast+.45)dust?.blow(clamp((s-cast-.45)/1.7));if(shown&&s>cast+2.3)gone=true;
    });
   }
+  delete shell.dataset.reel;
  }
  {// Cinema: black bars and a bright, unshaded picture whenever the film has the screen to itself.
-  const bars=$$('bar'),shade=$('shade');let born=-1,was='';
-  ticks.push(()=>{
+  const bars=$$('bar'),shade=$('shade');let born=-1,was='',film=reel.on?1:0,size=[0,0];
+  // Each bar has 44% of the screen in reserve behind the edge: they can meet in the middle.
+  measures.push(()=>{size=bars.map(b=>b.offsetHeight-view.h*.44)});
+  ticks.push(dt=>{film=clamp(film+(reel.on?dt:-dt)/40);
    if(born<0)born=t;const past=(k:string,a:number,b:number)=>by[k]?span((view.y-by[k].top)/view.h,a,b):0;
    const alone=Math.max(past('hero',.3,.55)*(1-past('letter',-.85,-.5)),past('dress',.45,.75)*(1-past('rsvp',-.75,-.4))),end=past('finale',-.5,-.15);
-   const k=Math.max(span(t-born,.1,1)*(1-past('letter',-.85,-.5)),alone,end),light=Math.max(alone,end*.55),key=k.toFixed(3)+light.toFixed(3);if(key===was)return;was=key;
-   bars.forEach((b,i)=>{b.style.transform=`translate3d(0,${((1-k)*(i?101:-101)).toFixed(1)}%,0)`;b.style.visibility=k<.003?'hidden':'visible'});
+   const k=Math.max(span(t-born,.1,1)*(1-past('letter',-.85,-.5)),alone,end,span(film,0,1)),light=Math.max(alone,end*.55),shut=reel.shut,key=[k,light,shut].map(v=>v.toFixed(3)).join()+view.h;if(key===was)return;was=key;
+   bars.forEach((b,i)=>{b.style.transform=`translate3d(0,${(((k-1)*(size[i]+2)+shut*view.h*.42)*(i?-1:1)).toFixed(1)}px,0)`;b.style.visibility=k<.003&&!shut?'hidden':'visible'});
    if(shade)shade.style.opacity=(1-light*.86).toFixed(3);
   });
  }
@@ -135,14 +141,15 @@ export function mountStage(shell:HTMLElement,fx:Fx,dust:Stardust|null):()=>void{
  }
  {// The gold watch runs through the wedding day by itself: at every hour the thread reaches the next event and lights it.
   const day=$('day'),watch=$('watch'),hour=$('hand-h'),minute=$('hand-m'),thread=$('thread'),bead=$('bead'),items=$$('step');
-  const hours=items.map(e=>{const [h,m]=(e.dataset.time||'0:0').split(':').map(Number);return h+m/60}),at=(i:number)=>.7+i*.36;let began=0,lit=0,spots:number[]=[],ended=false;
+  const hours=items.map(e=>{const [h,m]=(e.dataset.time||'0:0').split(':').map(Number);return h+m/60}),at=(i:number)=>.7+i*pace;let pace=.36,began=0,lit=0,spots:number[]=[],ended=false;
   if(day)day.dataset.live='';undo.push(()=>{delete day?.dataset.live;items.forEach(e=>delete e.dataset.on)});
   measures.push(()=>{spots=items.map(e=>e.offsetTop+e.offsetHeight/2)});
   track('program',(u,end)=>{
    const c=come(u,-.6,0),up=quick(u,end-1.05,end-.4);
    put(day,{y:view.h*.6*c-view.h*.5*up,rx:c*38-up*30,s:1-c*.2,o:1-span(up,.6,1)});
    if(watch)watch.style.rotate=(Math.sin(t*1.5)*2.4+c*30+clamp(view.speed,-40,40)*.15).toFixed(2)+'deg';
-   if(!began&&u>-.42)began=t;if(ended||!hours.length)return;
+   // In the film every hour strikes on a beat of the music.
+   if(!began&&u>-.42){began=t;if(reel.on&&reel.pulse)pace=reel.pulse}if(ended||!hours.length)return;
    const s=began?t-began:0,n=hours.length;let h=mix(12,hours[0],span(s,.05,at(0))),y=spots[0]*span(s,.4,at(0));
    for(let i=1;i<n;i++){const k=span(s,at(i)-.31,at(i));h+=(hours[i]-hours[i-1])*k;y+=(spots[i]-spots[i-1])*k}
    if(hour)hour.style.transform=`rotate(${(h*30).toFixed(1)}deg)`;if(minute)minute.style.transform=`rotate(${(h*360).toFixed(1)}deg)`;
@@ -205,10 +212,10 @@ export function mountStage(shell:HTMLElement,fx:Fx,dust:Stardust|null):()=>void{
    if(shots&&(wait-=dt)<=0){wait=20+Math.random()*18;shots--;rockets.push({x:view.w*(.12+Math.random()*.76),y:view.h,to:view.h*(.08+Math.random()*.3),v:view.h*.021})}
    for(let i=rockets.length;i--;){const r=rockets[i];r.y-=r.v*dt;r.v*=.988**dt;fx.trail(r.x,r.y);if(r.y<=r.to||r.v<1.5){rockets.splice(i,1);bang=1.15;dust?.burst(r.x,r.y,.85+Math.random()*.5);fx.sparks(r.x,r.y,dust?26:90,8.5);fx.sparks(r.x,r.y,dust?12:30,4);fx.burst(r.x,r.y,7,5)}}
   });
-  track('finale',(u,end)=>{
+  track('finale',u=>{
    const form=clamp((u+.62)/.62),r=Math.min(view.w*.2,view.h*.13),drop=Math.max(0,-u)*view.h*.35,ring:[number,number,number,number,number]=[form,view.w/2,view.h*.31+drop,r*(1+span(form,.8,1)*.06),span(u,-.75,-.3)];
    if(dust){ring[3]*=1.02;dust.rings(...ring)}else fx.rings(...ring);
-   put(card,{y:view.h*.2*(1-span(u,-.4,.1)),o:span(u,-.45,-.1)});party(u>Math.min(.12,end-1.05));if(u<-.6)fx.lanterns(false);
+   put(card,{y:view.h*.2*(1-span(u,-.4,.1)),o:span(u,-.45,-.1)});party(u>.1);if(u<-.6)fx.lanterns(false);
    names.forEach((l,i)=>{const k=1-span(u,-.4+((i*7)%11)*.012,-.02+((i*5)%7)*.02),side=((i*37)%19)/9-1;put(l,{x:side*view.w*.6*k,y:-view.h*(.2+((i*13)%7)*.06)*k,r:side*150*k,ry:k*180,s:1+k*.8,o:1-k})});
    if(flash){const s=joined?t-joined:9;flash.style.opacity=(s<1.6?Math.sin(Math.min(1,s/.25)*Math.PI/2)*(1-span(s,.25,1.6))*.85:0).toFixed(3)}
   });

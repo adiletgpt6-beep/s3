@@ -1,4 +1,5 @@
 import {clamp} from './stage';
+import {reel} from './cinema';
 /**
  * Projectionist of the scroll film. Behind the cards the film simply runs, as in a cinema. In the two
  * full-frame scenes (the flight through the emerald, the exchange of rings) the finger leads it, and when
@@ -15,6 +16,7 @@ const PATH:[string,number,number,boolean][]=[
 ];
 /** While nobody leads: a part of the film, where it ends and where it goes on from. */
 const PARTS=[{to:6.95,back:.02},{to:29.25,back:HANDS+.1},{to:41.6,back:RINGS+.5},{to:51.8,back:WALK+.6}];
+const TAPS=['pointerup','touchend','click'] as const;
 const part=(t:number)=>t<STONE-.03?0:t<RINGS-.6?1:t<WALK-.6?2:3;
 
 export function runFilm(shell:HTMLElement,v:HTMLVideoElement|null,hold:HTMLCanvasElement|null,lite:boolean,still:(s:Still)=>void,fail:()=>void):()=>void{
@@ -51,7 +53,9 @@ export function runFilm(shell:HTMLElement,v:HTMLVideoElement|null,hold:HTMLCanva
    seen=true;const to=entry(spot(scrollY),scrollY);if(Math.abs(v.currentTime-to)>.6){picture();dissolve(to,true);return}
   }
   if(dissolving)return;
-  const y=scrollY,i=spot(y),b=keys[i+1],resting=now-moved>170,running=!v.paused;
+  // Behind closed bars the first frame waits for the picture to open.
+  if(reel.shut>.97){if(!v.paused)v.pause();again(40);return}
+  const y=scrollY,i=spot(y),b=keys[i+1],resting=reel.on&&!refused||now-moved>170,running=!v.paused;
   // The guest watched this scene to its end and scrolls on: the film is already further, let it run.
   const ahead=running&&!!b&&y>=from&&v.currentTime>b.t-.2&&part(v.currentTime)===part(b.t+.1);
   if((refused||keys[i].led&&!ahead)&&!resting){
@@ -66,8 +70,10 @@ export function runFilm(shell:HTMLElement,v:HTMLVideoElement|null,hold:HTMLCanva
   // The film runs by itself and stays in the part of the story that belongs to this place on the page.
   if(resting)from=y;
   const t=v.currentTime,here=part(t),home=keys[i].led?part(Math.max(place(y),ahead?t:0)):part(keys[i].t+.7);
-  if(here!==home&&!(keys[i].led&&here===home+1&&t<PARTS[home].to+.4)){dissolve(entry(i,y));return}
-  if(t>PARTS[here].to&&!(here===0&&keys[i].led&&place(y)>STONE-.1)){dissolve(PARTS[here].back);return}
+  // "Watch as a film": a shot that is about to end runs on into the next one by itself, through the cut of the montage.
+  const cut=reel.on&&home===here+1&&PARTS[here].to-t<1.3;
+  if(here!==home&&!cut&&!(keys[i].led&&here===home+1&&t<PARTS[home].to+(reel.on?3:.4))){dissolve(entry(i,y));return}
+  if(t>PARTS[here].to&&!cut&&!(here===0&&(reel.on?y>1:keys[i].led&&place(y)>STONE-.1))){dissolve(PARTS[here].back);return}
   play();again(Math.max(50,Math.min(350,(PARTS[here].to-t)*1000)));
  }
  const scroll=()=>{moved=performance.now();next()};
@@ -76,9 +82,9 @@ export function runFilm(shell:HTMLElement,v:HTMLVideoElement|null,hold:HTMLCanva
  // Battery saver on iPhone lets the film run only after a touch.
  const touch=()=>{if(refused&&v)v.play()?.then(()=>{refused=false;next()}).catch(()=>{})};
  const ro=new ResizeObserver(measure);ro.observe(shell);measure();
- window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('pointerup',touch);document.addEventListener('visibilitychange',wake);
+ window.addEventListener('scroll',scroll,{passive:true});TAPS.forEach(k=>window.addEventListener(k,touch));document.addEventListener('visibilitychange',wake);
  v?.addEventListener('seeked',next);v?.addEventListener('loadeddata',next);
- return()=>{off=true;cancelAnimationFrame(raf);clearTimeout(timer);ro.disconnect();window.removeEventListener('scroll',scroll);window.removeEventListener('pointerup',touch);document.removeEventListener('visibilitychange',wake);v?.removeEventListener('seeked',next);v?.removeEventListener('loadeddata',next)};
+ return()=>{off=true;cancelAnimationFrame(raf);clearTimeout(timer);ro.disconnect();window.removeEventListener('scroll',scroll);TAPS.forEach(k=>window.removeEventListener(k,touch));document.removeEventListener('visibilitychange',wake);v?.removeEventListener('seeked',next);v?.removeEventListener('loadeddata',next)};
 }
 /** Living film grain: one small drawing that jumps about (stage.css), so it costs the phone next to nothing. */
 export function grain(c:HTMLCanvasElement){

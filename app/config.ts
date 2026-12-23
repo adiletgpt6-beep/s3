@@ -7,6 +7,9 @@ export const wedding = {
   city:'Бишкек',
   address:{ky:'Бишкек, Малдыбаев көчөсү, 54/1',ru:'Бишкек, ул. Малдыбаева, 54/1',kk:'Бішкек, Малдыбаев көшесі, 54/1',uz:'Bishkek, Maldibayev ko‘chasi, 54/1',tr:'Bişkek, Maldıbayev Caddesi, 54/1',en:'54/1 Maldybayev Street, Bishkek'},
   map:'https://2gis.kg/bishkek/search/%D1%83%D0%BB%D0%B8%D1%86%D0%B0%20%D0%9C%D0%B0%D0%BB%D0%B4%D1%8B%D0%B1%D0%B0%D0%B5%D0%B2%D0%B0%2C%2054%2F1',
+  // The song (public/media/music.m4a): its first strong beat and the length of a bar, seconds. Scenes of "Watch as a film" change on
+  // these beats. Another song: write its numbers or null.
+  music:{first:2.1,bar:2.409},
   times:['17:00','17:30','18:00','19:00','21:00'],
   colors:['#254c3d','#879986','#e4d6bc','#171d1a','#faf8ef'],
 } as const;

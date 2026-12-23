@@ -17,7 +17,8 @@
 .scene{position:relative}.pin{position:sticky;top:0;height:100svh;display:grid;place-items:center;perspective:1100px}
 .pin>*{grid-area:1/1}.scene img,.scene-letter img,.mail img{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
 /* Short scenes that overlap: the next one starts while the previous one is leaving. */
-.scene-hero{height:110svh}.scene-gem{height:85svh}.scene-date{height:135svh}.scene-count{height:120svh}.scene-program{height:142svh}.scene-venue{height:150svh}.scene-dress{height:112svh}.scene-vow{height:105svh}.scene-finale{height:115svh;padding:0}
+.scene-hero{height:110svh}.scene-gem{height:85svh}.scene-date{height:135svh}.scene-count{height:120svh}.scene-program{height:142svh}.scene-venue{height:150svh}.scene-dress{height:112svh}.scene-vow{height:105svh}/* The last scene is measured by the tall screen: with the address bar hidden the page ends earlier than its small-screen height says. */
+.scene-finale{height:calc(100lvh + 15svh);padding:0}
 /* Two scenes belong to the film alone: the flight through the emerald and the exchange of rings. */
 .scene-film{pointer-events:none}
 .scene-count,.scene-program,.scene-venue{margin-top:-50svh;pointer-events:none}.pin,.pin .fit{pointer-events:none}.pin .paper,.pin a,.pin .hero{pointer-events:auto}
@@ -36,8 +37,11 @@
 .grain{position:absolute;left:-32px;top:-32px;width:calc(100% + 64px);height:calc(100% + 64px);opacity:.12;animation:grain .72s steps(1) infinite}
 @keyframes grain{0%{transform:translate3d(0,0,0)}12%{transform:translate3d(-21px,13px,0)}25%{transform:translate3d(17px,-26px,0)}37%{transform:translate3d(-9px,-15px,0)}50%{transform:translate3d(27px,19px,0)}62%{transform:translate3d(-28px,-5px,0)}75%{transform:translate3d(11px,28px,0)}87%{transform:translate3d(-15px,-29px,0)}}
 [data-stage="cover"] .grain,[data-calm] .grain,.flat .grain{display:none}
-.bar{position:absolute;left:0;right:0;top:0;height:calc(8.5svh + 4px);margin:0;background:#020604;visibility:hidden;will-change:transform}
-.bar+.bar{top:auto;bottom:0;height:calc(100lvh - 91.5svh + 4px)}
+/* Each bar has 44svh in reserve behind the edge of the screen: they can close like eyelids. */
+.bar{position:absolute;left:0;right:0;top:-44svh;height:calc(52.5svh + 4px);margin:0;background:#020604;visibility:hidden;will-change:transform}
+.bar+.bar{top:auto;bottom:-44svh;height:calc(100lvh - 47.5svh + 4px)}
+/* When the address bar hides, the lower bar and the roses in the corner go down to the new edge of the screen. */
+.bar+.bar,.corner-a{translate:0 calc(100dvh - 100svh);transition:translate .45s ease-out}
 .fx.stardust{z-index:16;display:none}
 
 /* 1. Names */
@@ -66,7 +70,7 @@
 [data-title="gold"] .flare{animation:lens 1.7s .15s cubic-bezier(.45,.05,.4,1)}
 @keyframes lens{0%{opacity:0;transform:translate(-112%,-66%) scale(.5)}18%{opacity:1}52%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}82%{opacity:.75}100%{opacity:0;transform:translate(12%,-34%) scale(.6)}}
 @keyframes letter-in{from{opacity:0;transform:translateY(60%) rotateX(-80deg) scale(1.5)}to{opacity:1;transform:none}}
-.scroll{position:absolute;bottom:calc(8.5svh + 14px);margin:0;text-shadow:0 1px 8px #06180f}
+.hero-foot{position:absolute;left:12px;right:12px;bottom:calc(8.5svh + 12px);display:grid;justify-items:center;gap:9px}.scroll{position:static;margin:0;text-shadow:0 1px 8px #06180f}
 .shell:has(.demo-bar)[data-stage="open"] .hero{padding-bottom:60px}
 
 /* 1b. Opening: light, doves and rings over the film */
@@ -118,7 +122,7 @@
 /* 3. Date */
 .garland{position:absolute;top:-1.5%;left:-9%;width:118%!important;z-index:3;pointer-events:none;transform-origin:50% 0;filter:drop-shadow(0 12px 14px #04130e80)}
 .date-card{padding-top:44px;border-radius:14px}.scene-date .fit{padding-top:46px}
-.date-card h2{margin-bottom:10px}.date-caption{margin:10px 0 12px}.calendar{padding-bottom:4px}
+.date-card h2{margin-bottom:10px}.date-caption{margin:10px 0 12px}.calendar{padding-bottom:4px}.month{text-transform:none}.month:first-letter{text-transform:uppercase}
 .calendar-grid{gap:2px}.calendar-grid .marked{position:relative;color:#fff6da;box-shadow:none;background:radial-gradient(circle,#28604a 0 52%,transparent 54%)}
 .day-ring{position:absolute;inset:-13%;width:126%;height:126%;overflow:visible;filter:drop-shadow(0 1px 2px #5a3f10a0)}
 .day-ring circle{fill:none;stroke:#c99a45;stroke-width:4.6;stroke-dasharray:1;transform:rotate(-90deg);transform-origin:50% 50%}
@@ -273,3 +277,31 @@
 :is(.medium,.lite,[data-calm]) .rsvp[data-on] h2,:is(.medium,.lite,[data-calm]) .letter[data-live] h2[data-on]{animation:h-in 1s .1s cubic-bezier(.2,1,.3,1) backwards!important}
 .shell[data-quality="lite"] .medal{background-image:url('/media/scene/s/icons.webp')}.shell[data-quality="lite"] :is(.dove i,.mail>i,.bird i){background-image:url('/media/scene/s/dove.webp')}
 [data-tapped] .cover:not(.playing) .seal-caption{animation:heard 1s ease-in-out infinite alternate}@keyframes heard{to{opacity:.35}}
+
+/* 10. "Watch as a film" (app/cinema.ts): the button, the picture without controls, the pause, the end */
+.play-film{position:relative;display:inline-flex;align-items:center;gap:11px;min-height:48px;max-width:100%;padding:4px 21px 4px 5px;overflow:hidden;border:1px solid #efd18e;border-radius:999px;background:#0c281ddb;color:#fff4d8;font-family:var(--serif);font-size:21px;line-height:1.05;text-align:left;text-shadow:0 1px 6px #04140e;box-shadow:0 0 0 4px #0c281d4d,0 10px 24px #04140e80;pointer-events:auto}
+.play-film>i{flex:none;display:grid;place-items:center;width:38px;height:38px;margin:0;border-radius:50%;background:linear-gradient(140deg,#fff3c9,#e3b863 55%,#b98a35);box-shadow:inset 0 1px 1px #fff}
+.play-film>i:before{content:"";margin-left:4px;border-left:13px solid #12382b;border-block:8px solid transparent}
+.play-film:after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,#fff4cf5c 50%,transparent 62%);transform:translateX(-110%);animation:glint 6s 3.5s ease-in-out infinite;pointer-events:none}
+@keyframes glint{0%{transform:translateX(-110%)}28%,100%{transform:translateX(110%)}}
+.play-film:active{scale:.97}.play-film:focus-visible{outline:2px solid #fff0c4;outline-offset:4px}
+.play-film.gold{padding-inline:24px;background:linear-gradient(140deg,#fff3c9,#e9c274 50%,#cf9f49);color:#12382b;text-shadow:none;border-color:#fff3cf}
+.play-film.again>i:before{content:"↻";margin:0;border:0;font:700 21px/1 Arial,sans-serif;color:#12382b}
+:is(.lite,[data-calm]) .play-film:after{animation:none}
+.bye{position:relative}.encore{position:absolute;top:100%;left:0;right:0;margin-top:22px;display:grid;justify-items:center;gap:11px;transition:opacity .9s .1s}
+[data-show="play"] :is(.encore,.hero-foot){opacity:0;visibility:hidden;transition:none}
+[data-show="end"] .encore .play-film{animation:line-in 1s .15s cubic-bezier(.2,1,.3,1) backwards}[data-show="end"] .encore .play-film+.play-film{animation-delay:.4s}
+[data-reel="dark"] :is(.film-content,.sky){opacity:0;transition:opacity .42s ease}
+.lang-pill,.rsvp-shortcut{transition:opacity .4s ease,visibility 0s}
+[data-show="play"] .top{background:none}[data-show="play"] :is(.lang-pill,.rsvp-shortcut){opacity:0;visibility:hidden;transition-delay:0s,.4s}
+.reel-pill{color:#f2d59d}.pill .full{fill:currentColor}[data-show="play"] .sound-pill{border-color:#d8bc8047;background:#0c281d66;box-shadow:none}
+[data-show="play"] .demo-bar,[data-show="pause"]:not([data-reel="away"]) .demo-bar{opacity:0;visibility:hidden}
+.film-more{position:fixed;z-index:21;left:50%;bottom:max(11px,calc(env(safe-area-inset-bottom,0px) + 4px));translate:-50% 0;white-space:nowrap;animation:more-in .5s cubic-bezier(.2,1.2,.4,1);transition:opacity .3s ease}
+@keyframes more-in{from{opacity:0;transform:translateY(30px)}}
+/* One button at a time: a paused film offers only to go on. */
+[data-show="pause"]:not([data-reel="away"]) .hero-foot .play-film{opacity:0!important;visibility:hidden!important}
+[data-reel="away"] .film-more{opacity:0;visibility:hidden}.shell:has(#rsvp:focus-within) .film-more{opacity:0;visibility:hidden}
+.film-line{position:fixed;z-index:21;left:50%;bottom:0;width:min(100%,520px);height:3px;translate:-50% 0;background:#e9c88b26;pointer-events:none;animation:line-on 1s 2.500s backwards}@keyframes line-on{from{opacity:0}}
+.film-line i{display:block;width:100%;height:100%;margin:0;background:linear-gradient(90deg,#b98a35,#ffe9ae);transform:scaleX(0);transform-origin:0 50%}
+@media(max-height:700px){.hero-foot{bottom:calc(8.5svh + 7px);gap:5px}.hero-foot .scroll span{display:none}.hero-foot .scroll{min-height:24px;height:24px}.hero-foot .play-film{min-height:44px;font-size:19px}.hero-foot .play-film>i{width:34px;height:34px}}
+@media(max-height:520px){.hero{padding-top:40px;padding-bottom:86px}.hero h1{font-size:49px;margin:10px 0 12px}.hero-greeting{margin-bottom:8px}}
