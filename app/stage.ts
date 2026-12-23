@@ -1,4 +1,5 @@
 import type {Fx} from './fx';
+import type {Stardust} from './stardust';
 /**
  * Scroll director. Scenes are pinned with position:sticky; this file only moves things that are
  * already on the page (transform, opacity, clip-path), so without it the invitation is still complete.
@@ -22,15 +23,16 @@ function put(el:HTMLElement|null,p:Pose){
 }
 type Track={el:HTMLElement;top:number;size:number;near:boolean;run:(u:number,end:number)=>void};
 // The dove leads the guest: [scene, screens past its top, x, y, scale].
+// It leaves the picture for the two scenes that belong to the film alone.
 const ROUTE:[string,number,number,number,number][]=[
- ['hero',.05,-.3,.42,.9],['hero',.45,.5,.2,1.15],['letter',-.3,.84,.2,.8],['letter',.3,1.35,.05,.7],
- ['date',-.5,1.3,.5,1],['date',-.1,.2,.17,.85],['date',.35,-.35,.08,.8],
- ['count',-.5,-.3,.6,1],['count',.05,.5,.87,.95],['count',.5,1.35,.7,1],
- ['program',-.2,1.3,.2,.9],['program',.5,.84,.93,.75],['venue',-.5,1.25,.5,.9],['venue',0,.5,.2,.8],
- ['dress',-.45,1.3,.35,1],['dress',.25,.86,.5,.75],['dress',.8,-.35,.6,1],
- ['finale',-.6,-.3,.5,1.2],['finale',.1,.8,.13,.85],['finale',.4,.72,.15,.8],
+ ['hero',0,-.35,.5,.9],['hero',.3,1.35,.12,1.15],['letter',-.75,1.35,.34,.8],['letter',-.25,.84,.2,.8],['letter',.35,1.35,.05,.7],
+ ['date',-.5,1.3,.5,1],['date',-.1,.2,.17,.85],['date',.3,-.35,.08,.8],
+ ['count',-.4,-.3,.6,1],['count',.02,.5,.87,.95],['count',.36,1.35,.7,1],
+ ['program',-.2,1.3,.2,.9],['program',.22,.84,.93,.75],['venue',-.5,1.25,.5,.9],['venue',0,.5,.2,.8],
+ ['dress',-.45,1.3,.35,1],['dress',.12,.86,.5,.75],['dress',.5,-.4,.6,1],
+ ['finale',-.62,-.4,.5,1.2],['finale',-.08,.8,.13,.85],['finale',.13,.74,.15,.8],
 ];
-export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
+export function mountStage(shell:HTMLElement,fx:Fx,dust:Stardust|null):()=>void{
  const $=(k:string)=>shell.querySelector<HTMLElement>(`[data-m="${k}"]`),$$=(k:string)=>[...shell.querySelectorAll<HTMLElement>(`[data-m="${k}"]`)];
  const scene=(k:string)=>shell.querySelector<HTMLElement>(`[data-scene="${k}"]`);
  const view={w:390,h:800,y:scrollY,speed:0};let t=0,dirty=true;
@@ -43,6 +45,33 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
  const fits=new Map<HTMLElement,number>();
  $$('fit').forEach(el=>measures.push(()=>{const k=Math.min(1,(view.h-Number(el.dataset.room||96))/Math.max(1,el.offsetHeight));fits.set(el,k);el.style.scale=String(k)}));
 
+ {// Opening titles: golden dust writes the names over the film, they turn to gold, a flare runs over them, the roses open.
+  const letters=[...shell.querySelectorAll<HTMLElement>('.hero h1 b')];let s=-1,clock=0,shown=false,gone=false,place='';
+  // The line may move when a font arrives late: the grains then get new places while they are still in the air.
+  const spot=()=>{const b=letters[0].getBoundingClientRect(),e=letters[letters.length-1].getBoundingClientRect();return [b.left,b.top,e.right,e.bottom].map(Math.round).join()};
+  const write=()=>{place=spot();return dust!.write(letters)};
+  if(dust&&letters.length&&scrollY<innerHeight*.2){
+   shell.dataset.title='dust';undo.push(()=>{delete shell.dataset.title;dust.blow(1)});
+   void (document.fonts?.ready||Promise.resolve()).then(()=>{if(shell.dataset.title==='dust'){if(write())s=0;else delete shell.dataset.title}});
+   ticks.push(()=>{
+    // Real seconds: titles last as long on a slow phone. Whoever scrolls at once does not wait for them.
+    const past=Math.min(.3,t-clock);clock=t;if(s<0||gone)return;const u=by.hero?(view.y-by.hero.top)/view.h:0;
+    s+=past*(u>.6?40:u>.03?4:1);if(!shown&&u<.03&&spot()!==place)write();dust.gather(clamp((s-.15)/1.75));
+    if(s>1.3&&!shown){shown=true;shell.dataset.title='gold'}
+    if(s>1.75)dust.blow(clamp((s-1.75)/1.7));if(s>3.6)gone=true;
+   });
+  }
+ }
+ {// Cinema: black bars and a bright, unshaded picture whenever the film has the screen to itself.
+  const bars=$$('bar'),shade=$('shade');let born=-1,was='';
+  ticks.push(()=>{
+   if(born<0)born=t;const past=(k:string,a:number,b:number)=>by[k]?span((view.y-by[k].top)/view.h,a,b):0;
+   const alone=Math.max(past('hero',.3,.55)*(1-past('letter',-.85,-.5)),past('dress',.45,.75)*(1-past('rsvp',-.75,-.4))),end=past('finale',-.5,-.15);
+   const k=Math.max(span(t-born,.1,1)*(1-past('letter',-.85,-.5)),alone,end),light=Math.max(alone,end*.55),key=k.toFixed(3)+light.toFixed(3);if(key===was)return;was=key;
+   bars.forEach((b,i)=>{b.style.transform=`translate3d(0,${((1-k)*(i?101:-101)).toFixed(1)}%,0)`;b.style.visibility=k<.003?'hidden':'visible'});
+   if(shade)shade.style.opacity=(1-light*.86).toFixed(3);
+  });
+ }
  {// Names open into petals and the camera flies between the roses.
   const letters=$$('letter-of-name'),low=$('corner-a'),high=$('corner-b'),copy=$$('hero-copy'),blow=once(()=>fx.storm(1));
   track('hero',u=>{
@@ -58,7 +87,7 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
   const glow=$('env-glow'),lines=[...shell.querySelectorAll<HTMLElement>('[data-ink]')];let opened=0,pen=0,places:number[]=[];
   const env=$('env'),seal=$('env-seal'),card=$('letter-card');let height=0;
   measures.push(()=>{height=card?.offsetHeight||0;places=lines.map(l=>l.offsetTop+Math.min(30,l.offsetHeight*.5))});if(card)card.dataset.live='';undo.push(()=>{delete card?.dataset.live});
-  const crack=once(()=>{const [x,y]=middle(seal);fx.sparks(x,y,90,8);fx.burst(x,y-view.h*.04,34,9);fx.storm(.22);opened=t});
+  const crack=once(()=>{const [x,y]=middle(seal);fx.flare(x,y,1.1);fx.sparks(x,y,90,8);fx.burst(x,y-view.h*.04,34,9);fx.storm(.22);opened=t});
   // Gold follows the pen while the names are being signed.
   ticks.push(()=>{if(!pen)return;const k=(t-pen)/1.15,sign=lines[lines.length-1];if(k>=1||!sign){pen=0;return}const b=sign.getBoundingClientRect(),l=shell.getBoundingClientRect().left;fx.trail(b.left-l+b.width*(.12+.76*k),b.top+b.height*.55)});
   track('letter',(u,end)=>{
@@ -83,7 +112,7 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
   let began=0,beat=0;if(card)card.dataset.live='';undo.push(()=>{delete card?.dataset.live;delete card?.dataset.on});
   ticks.push(()=>{if(!began||beat>2)return;const s=t-began;
    if(beat<1&&s>1.75){beat=1;const [x,y]=middle(big);fx.sparks(x,y,60,7)}
-   if(beat<2&&s>2.5){beat=2;const [x,y]=middle(ring);fx.sparks(x,y,90,8);fx.burst(x,y,30,8)}
+   if(beat<2&&s>2.5){beat=2;const [x,y]=middle(ring);fx.flare(x,y,.9,-.2);fx.sparks(x,y,90,8);fx.burst(x,y,30,8)}
    if(s>3)beat=3});
   track('date',(u,end)=>{
    const c=come(u,-.62,.02),out=quick(u,end-1.12,end-.42),g=come(u,-.3,.3);
@@ -94,13 +123,14 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
  }
  {// The countdown wreath hangs on gold chains, swings with the scroll, then the guest flies through it.
   const swing=$('swing'),wreath=$('wreath'),inside=$('wreath-in');let a=0,v=0;
+  const hang=once(()=>{const [x,y]=middle(inside);fx.flare(x-view.w*.2,y-view.h*.17,1,.5)});
   ticks.push(dt=>{const tr=by.count;if(!tr?.near)return;v+=(-a*.012-v*.045+clamp(view.speed,-60,60)*.0045)*dt;a+=v*dt;dirty=dirty||Math.abs(v)>.002});
   track('count',(u,end)=>{
-   const c=come(u,-.6,.1),f=quick(u,end-1.12,end-.32);
+   const c=come(u,-.6,.1),f=quick(u,end-1.02,end-.25);
    put(swing,{y:-view.h*1.05*c,r:a+Math.sin(t*.9)*1.1,o:span(u,-.64,-.56)});
    put(wreath,{s:1+f*4.2,r:f*-55+Math.sin(t*.35)*2,o:1-span(f,.55,.95)});
-   put(inside,{s:1+f*1.4,o:1-span(u,end-1.1,end-.8)});
-   swing?.style.setProperty('--chain',String(1-span(u,end-1.12,end-.95)));
+   put(inside,{s:1+f*1.4,o:1-span(u,end-1,end-.7)});hang(u>-.12);
+   swing?.style.setProperty('--chain',String(1-span(u,end-1.02,end-.86)));
   });
  }
  {// The gold watch runs through the wedding day by itself: at every hour the thread reaches the next event and lights it.
@@ -127,19 +157,21 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
   const map=$('map'),lights=$('lights'),info=$('venue-card'),small={s:.87,y:0};
   // When the address rises, the whole map (with the hall) must fit above it on any screen.
   measures.push(()=>{if(!map||!info)return;const room=view.h-info.offsetHeight-18-10-64;small.s=Math.min(.87,room/map.offsetHeight);small.y=64+room/2-view.h/2});
-  const hall=$('hall');let grown=0,room=1,shown=false;
+  const hall=$('hall');let grown=0,room=1,shown=false,flown=0,there=false;
   measures.push(()=>{if(hall)room=Math.min(1,(small.s*(map?.offsetHeight||1)+34)/hall.offsetHeight)});
   if(hall)hall.dataset.live='';undo.push(()=>{delete hall?.dataset.live;delete hall?.dataset.on});
-  const arrive=once(()=>{const [x,y]=middle(lights);fx.sparks(x,y,110,9);fx.burst(x,y,22,8)});
+  const arrive=once(()=>{const [x,y]=middle(lights);fx.flare(x,y,1.15,.2);fx.sparks(x,y,110,9);fx.burst(x,y,22,8)});
   // The hall grows out of the map by itself as soon as the dove has reached it, then its gates open and the sign lights up.
-  ticks.push(dt=>{const on=way>.985&&!!by.venue?.near;if(!by.venue?.near)return;grown=clamp(grown+(on?dt/50:-dt/26));if(grown>.6&&!shown&&hall){shown=true;hall.dataset.on='1'}else if(grown<.05&&shown&&hall){shown=false;delete hall.dataset.on}});
+  ticks.push(dt=>{const on=way>.985&&!!by.venue?.near;if(!by.venue?.near){flown=0;return}
+   // The dove does not wait for the finger: the road is flown in two seconds; whoever scrolls on makes it faster.
+   if(there)flown=clamp(flown+dt/126);else flown=0;grown=clamp(grown+(on?dt/50:-dt/26));if(grown>.6&&!shown&&hall){shown=true;hall.dataset.on='1'}else if(grown<.05&&shown&&hall){shown=false;delete hall.dataset.on}});
   track('venue',(u,end)=>{
-   const c=come(u,-.65,.05),last=end-1,near=span(u,last-.62,last-.3);way=span(u,-.2,last-.6);
+   const c=come(u,-.65,.05),last=end-1,near=span(u,last-.4,last-.08);there=u>-.3;way=there?Math.max(span(flown,0,1),span(u,last-.48,last-.2)):0;
    put(map,{y:view.h*.35*c+small.y*near,rx:62*c+Math.sin(t*.6)*1.2,r:-9*c,s:(1-c*.35)*mix(1,small.s,near)});
    {const k=land(grown),m=map?.offsetHeight||1;put(hall,{y:mix(m*.38,mix(view.h*.04,small.y,near),clamp(k)),s:Math.max(.02,k)*mix(1,room,near)*.98,rx:(1-clamp(k))*55,o:span(grown,0,.18)})}
    if(road){road.style.strokeDashoffset=String(length*(1-way));road.style.opacity=way>.004?'1':'0'}
    if(lights)lights.style.opacity=(span(way,.93,1)*(.8+.2*Math.sin(t*2.4))).toFixed(3);
-   put(info,{y:view.h*.6*come(u,last-.62,last-.18),rx:-30*come(u,last-.62,last-.18),o:span(u,last-.62,last-.45)});
+   put(info,{y:view.h*.6*come(u,last-.38,last+.02),rx:-30*come(u,last-.38,last+.02),o:span(u,last-.38,last-.22)});
    onMap=span(u,-.35,-.15)*(1-span(u,last-.35,last+.05));arrive(way>.985);
   });
  }
@@ -149,30 +181,33 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
   // Every colour falls off its silk as a drop and splashes into the card.
   ticks.push(()=>{while(began&&fell<drops.length&&t-began>.62+fell*.17){const [x,y]=middle(drops[fell++]);fx.sparks(x,y,26,4.5);if(fell===drops.length)fx.burst(x-view.w*.3,y,20,7)}});
   track('dress',(u,end)=>{
-   const out=quick(u,end-1.1,end-.4);if(!began&&u>-.12&&card){began=t;card.dataset.on='1'}
-   silks.forEach((s,i)=>{const k=land((u+.5-i*.07)/.55);s.style.transform=`translate3d(0,${(Math.min(0,u)*view.h-view.h*.9*out*(1+i%2*.2)).toFixed(1)}px,0) skewX(${(Math.sin(t*.9+i*.8)*1.1+clamp(view.speed,-30,30)*.09).toFixed(2)}deg) scaleY(${Math.max(0,k).toFixed(4)})`});
-   put(card,{y:view.h*.5*come(u,-.3,.25)-view.h*.25*out,rx:-34*come(u,-.3,.25),o:span(u,-.35,0)*(1-span(u,end-.75,end-.45))});
+   const out=quick(u,.14,.74);if(!began&&u>-.26&&card){began=t;card.dataset.on='1'}
+   silks.forEach((s,i)=>{const k=land((u+.64-i*.06)/.5);s.style.transform=`translate3d(0,${(Math.min(0,u)*view.h-view.h*.9*out*(1+i%2*.2)).toFixed(1)}px,0) skewX(${(Math.sin(t*.9+i*.8)*1.1+clamp(view.speed,-30,30)*.09).toFixed(2)}deg) scaleY(${Math.max(0,k).toFixed(4)})`});
+   put(card,{y:view.h*.5*come(u,-.45,.04)-view.h*.25*out,rx:-34*come(u,-.45,.04),o:span(u,-.48,-.15)*(1-span(u,.4,.66))});
   });
  }
+ // Every firework throws light on the couple.
+ let dark=0,bang=0;
  {// Night falls and the reply card stands up out of the dark.
-  const card=$('rsvp-card'),night=$('night');
+  const card=$('rsvp-card'),night=$('night');let seen='';
   if(card)card.dataset.live='';
   const answer=(e:Event)=>{const i=e.target as HTMLInputElement;if(i.type!=='radio')return;const [x,y]=middle(i.parentElement);const yes=i===card?.querySelector('input[type=radio]');fx.sparks(x,y,yes?80:20,yes?8:3);if(yes){fx.burst(x,y,36,9);fx.storm(.25)}};
   card?.addEventListener('change',answer);undo.push(()=>{card?.removeEventListener('change',answer);delete card?.dataset.live;delete card?.dataset.on});
-  const rise=once(()=>{const w=view.w;fx.sparks(w*.08,view.h*.45,50,7);fx.sparks(w*.92,view.h*.45,50,7)});
-  track('rsvp',(u,end)=>{fx.ambient(u<-.6||u>end-.5,true);if(u>-.5&&card&&!card.dataset.on)card.dataset.on='1';rise(u>-.5);const k=clamp((u+.95)/.7),q=1-land(k);if(k>=1){if(card){card.style.transform='';card.style.opacity='';card.style.visibility=''}}else put(card,{y:q*view.h*.22,rx:(1-k)*-42,s:1-(1-k)*.14});if(night)night.style.opacity=(span(u,-1,-.1)*.62).toFixed(3)});
+  const rise=once(()=>{const w=view.w;fx.flare(w*.2,view.h*.62,1,.6);fx.sparks(w*.08,view.h*.45,50,7);fx.sparks(w*.92,view.h*.45,50,7)});
+  track('rsvp',(u,end)=>{fx.ambient(u<-.6||u>end-.5,true);if(u>-.5&&card&&!card.dataset.on)card.dataset.on='1';rise(u>-.5);const k=clamp((u+.95)/.7),q=1-land(k);if(k>=1){if(card){card.style.transform='';card.style.opacity='';card.style.visibility=''}}else put(card,{y:q*view.h*.22,rx:(1-k)*-42,s:1-(1-k)*.14});dark=span(u,-1,-.1)*.62});
+  ticks.push(dt=>{bang*=.95**dt;const o=(dark*(1-.62*Math.min(1,bang))).toFixed(3);if(night&&o!==seen)night.style.opacity=seen=o});
  }
  {// Gold dust gathers into two interlocked rings above the names.
   // The names, scattered at the very beginning, come back together; rockets rise and lanterns fly off.
   const card=$('bye'),names=$$('bye-letter'),flash=$('flash');let shots=0,wait=0,joined=0;const rockets:{x:number;y:number;to:number;v:number}[]=[];
-  const party=once(()=>{shots=9;wait=4;joined=t;fx.lanterns(true);fx.sparks(view.w/2,view.h*.31,130,10)});
+  const party=once(()=>{shots=9;wait=4;joined=t;bang=1;fx.lanterns(true);fx.flare(view.w/2,view.h*.31,1.3,.15);fx.sparks(view.w/2,view.h*.31,130,10)});
   ticks.push(dt=>{
    if(shots&&(wait-=dt)<=0){wait=20+Math.random()*18;shots--;rockets.push({x:view.w*(.12+Math.random()*.76),y:view.h,to:view.h*(.08+Math.random()*.3),v:view.h*.021})}
-   for(let i=rockets.length;i--;){const r=rockets[i];r.y-=r.v*dt;r.v*=.988**dt;fx.trail(r.x,r.y);if(r.y<=r.to||r.v<1.5){rockets.splice(i,1);fx.sparks(r.x,r.y,90,8.5);fx.sparks(r.x,r.y,30,4);fx.burst(r.x,r.y,7,5)}}
+   for(let i=rockets.length;i--;){const r=rockets[i];r.y-=r.v*dt;r.v*=.988**dt;fx.trail(r.x,r.y);if(r.y<=r.to||r.v<1.5){rockets.splice(i,1);bang=1.15;dust?.burst(r.x,r.y,.85+Math.random()*.5);fx.sparks(r.x,r.y,dust?26:90,8.5);fx.sparks(r.x,r.y,dust?12:30,4);fx.burst(r.x,r.y,7,5)}}
   });
   track('finale',(u,end)=>{
-   const form=clamp((u+.6)/.7),r=Math.min(view.w*.2,view.h*.13),drop=Math.max(0,-u)*view.h*.35;
-   fx.rings(form,view.w/2,view.h*.31+drop,r*(1+span(form,.8,1)*.06),span(u,-.75,-.3));
+   const form=clamp((u+.62)/.62),r=Math.min(view.w*.2,view.h*.13),drop=Math.max(0,-u)*view.h*.35,ring:[number,number,number,number,number]=[form,view.w/2,view.h*.31+drop,r*(1+span(form,.8,1)*.06),span(u,-.75,-.3)];
+   if(dust){ring[3]*=1.02;dust.rings(...ring)}else fx.rings(...ring);
    put(card,{y:view.h*.2*(1-span(u,-.4,.1)),o:span(u,-.45,-.1)});party(u>Math.min(.12,end-1.05));if(u<-.6)fx.lanterns(false);
    names.forEach((l,i)=>{const k=1-span(u,-.4+((i*7)%11)*.012,-.02+((i*5)%7)*.02),side=((i*37)%19)/9-1;put(l,{x:side*view.w*.6*k,y:-view.h*(.2+((i*13)%7)*.06)*k,r:side*150*k,ry:k*180,s:1+k*.8,o:1-k})});
    if(flash){const s=joined?t-joined:9;flash.style.opacity=(s<1.6?Math.sin(Math.min(1,s/.25)*Math.PI/2)*(1-span(s,.25,1.6))*.85:0).toFixed(3)}
@@ -221,7 +256,7 @@ export function mountStage(shell:HTMLElement,fx:Fx):()=>void{
  // The keyboard only changes the window height: scenes use svh and must not jump under the guest's fingers.
  const ro=new ResizeObserver(measure);ro.observe(shell);$$('letter-card').concat($$('day'),$$('fit')).forEach(e=>ro.observe(e));
  measure();wake();window.addEventListener('resize',measure);document.addEventListener('visibilitychange',wake);
- return()=>{cancelAnimationFrame(raf);undo.forEach(f=>f());tracks.forEach(k=>k.el.removeAttribute('data-far'));fx.lanterns(false);ro.disconnect();probe.remove();fx.rings(0,0,0,0,0);window.removeEventListener('resize',measure);document.removeEventListener('visibilitychange',wake)};
+ return()=>{cancelAnimationFrame(raf);undo.forEach(f=>f());tracks.forEach(k=>k.el.removeAttribute('data-far'));fx.lanterns(false);ro.disconnect();probe.remove();fx.rings(0,0,0,0,0);dust?.rings(0,0,0,0,0);window.removeEventListener('resize',measure);document.removeEventListener('visibilitychange',wake)};
 }
 
 const wait=(ms:number)=>new Promise(r=>setTimeout(r,ms));
