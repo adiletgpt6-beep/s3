@@ -51,6 +51,6 @@ rm ps/pre*.npy                                # PRE=1 хранит общий д
 4. Цвета шёлка, занавеса и камня — `k/stage.py`, `k/kit.py`, `k/props.py`. Мир на экране — `k/land.py`, `k/world.py`.
 
 ## Права
-- Песня сайта: владелец не известен, поэтому для платной рекламы её нужно согласовать. Своя музыка без чужих прав: `$PY k/score.py snd/own.f32`, `$PY k/match.py`, `$PY k/sound.py snd/ownmix own`.
-- На фильме приглашения стоит подпись автора «Has_edits». Для рекламы нужно его разрешение.
+- Перед платной рекламой проверьте права на песню и на фильм приглашения.
+- Своя музыка без чужих прав: `$PY k/score.py snd/own.f32`, `$PY k/match.py`, `$PY k/sound.py snd/ownmix own`, затем та же команда `ffmpeg` для `snd/ownmix.f32`.
 - Шрифты Cormorant Garamond, Inter, Montserrat — SIL Open Font License.
