@@ -25,7 +25,7 @@ export function mountOpening(shell:HTMLElement,layer:HTMLElement,film:HTMLVideoE
  ];
  layer.classList.add('on');
  function frame(now:number){
-  if(over)return;raf=requestAnimationFrame(frame);const dt=Math.min(60,Math.max(0,now-last))/1000;last=now;
+  if(over)return;raf=requestAnimationFrame(frame);const dt=Math.min(120,Math.max(0,now-last))/1000;last=now;
   const pace=t<1.7?1.15:t<4.9?(lite?1.5:1.9):1.25;
   if(!own){if(film.currentTime>t+.001){t=film.currentTime;idle=0}else if((idle+=dt)>(t?.45:.8)){own=true;film.pause()}}
   if(own)t+=dt*pace;

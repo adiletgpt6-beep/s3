@@ -33,7 +33,10 @@ const {metafile}=await build({
 });
 const files=Object.entries(metafile.outputs).map(([path,o])=>({url:path.slice(OUT.length),...o})),entry=files.find(f=>f.entryPoint==='scripts/light.tsx');
 must(entry,'no entry');must(!Object.keys(metafile.inputs).some(f=>/node_modules\/(react|react-dom|next)\//.test(f)),'React has slipped into the bundle');
-const near=entry.imports.filter(i=>i.kind==='import-statement').map(i=>i.path.slice(OUT.length));
+const fixed=f=>f.imports.filter(i=>i.kind==='import-statement').map(i=>i.path.slice(OUT.length));
+const near=fixed(entry),engine=files.find(f=>f.entryPoint==='app/engine.ts');must(engine,'no app/engine.ts');
+// The scenes with whatever they need besides the files of the first screen (app/load.ts brings them).
+const scenes=[engine.url,...fixed(engine).filter(u=>!near.includes(u)&&u!==entry.url)];
 
 // 2. Style: what the cover can show before the whole sheet is here (the language menu and the shop buttons included).
 const sheet=html.match(/<link rel="stylesheet" href="([^"]+\.css)"[^>]*>/);must(sheet&&html.split('rel="stylesheet"').length===2,'one style sheet expected');
@@ -76,9 +79,9 @@ html=html.replace(early[0],()=>'').replace(sheet[0],'')
  .replace(/<link rel="preload" as="script"[^>]*>/g,'').replace(/<script[^>]* src="\/_next\/[^"]*"[^>]*><\/script>/g,'')
  .replace(/<script>(\(self\.__next_f|self\.__next_f)[\s\S]*?<\/script>/g,'').replace('<div hidden=""><!--$--><!--/$--></div>','').replace(/<\/main><\/div><!--\$--><!--\/\$-->/,'</main></div>').replace(/^<!DOCTYPE html><!--[\w-]*-->/,'<!DOCTYPE html>');
 must(!/__next|\/_next\//.test(html),'something of the framework is left in the page');
-const head='<style>'+inline+'</style><script>'+small+'</script><script type="module" src="'+entry.url+'"></script>'+near.map(u=>'<link rel="modulepreload" href="'+u+'"/>').join('');
-html=html.replace(/<meta name="viewport"[^>]*>/,m=>m+head).replace('<body>','<body data-style="'+styleUrl+'">');
-must(html.includes(entry.url)&&html.includes('data-style='),'the page has changed');
+const head='<style>'+inline+'</style><script>'+small+'</script><script type="module" src="'+entry.url+'" onerror="s3Again()"></script>'+near.map(u=>'<link rel="modulepreload" href="'+u+'"/>').join('');
+html=html.replace(/<meta name="viewport"[^>]*>/,m=>m+head).replace('<body>','<body data-style="'+styleUrl+'" data-engine="'+scenes.join(' ')+'">');
+must(html.includes(entry.url)&&html.includes('data-engine='),'the page has changed');
 writeFileSync(OUT+'/index.html',html);
 
 console.log('Light page:');

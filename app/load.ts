@@ -33,14 +33,25 @@ export function coverReady():Promise<string>{
  });
 }
 
-/** The build leaves in the page only the look of the cover (scripts/light.mjs); the whole style sheet comes after it. Without it nothing may open. */
+/** The build leaves in the page only the look of the cover (scripts/light.mjs); the whole style sheet comes after it. Without it nothing may open, so a broken line is asked until it answers. */
 export async function wholeStyle(){
  const href=document.body.dataset.style;if(!href)return;
- for(let n=0;n<4;n++){
+ for(let n=1;;n++){
   const l=document.createElement('link');l.rel='stylesheet';l.href=href;
   if(await new Promise(done=>{l.onload=()=>done(true);l.onerror=()=>done(false);document.head.append(l)})){delete document.body.dataset.style;return}
-  l.remove();await wait(700*(n+1));
+  l.remove();await wait(Math.min(5000,700*n));
  }
+}
+/**
+ * The scenes. A browser never repeats an import that has failed, so the file is first brought into its cache, with
+ * several tries; the import then takes it from there. Without the scenes the invitation is a plain page.
+ */
+export async function scenes(){
+ for(const url of (document.body.dataset.engine||'').split(' ').filter(Boolean))for(let n=1;n<7;n++){
+  try{const r=await fetch(url);if(r.ok&&await r.arrayBuffer())break}catch{}
+  await wait(700*n);
+ }
+ return import('./engine').catch(()=>null);
 }
 
 const kept:HTMLImageElement[]=[];

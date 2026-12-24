@@ -5,7 +5,7 @@ import {weddingDates} from './dates';
 import {DemoActions} from './demo-actions';
 import {calendarLink} from './event';
 import {bench,chooseFilm,measureMbps,netLevel,phoneLevel,readEnv,tierOf,wished,type Codec,type Level,type Part,type Tier} from './quality';
-import {arrived,bestCodec,coverReady,filmUrl,lightSong,OLD,picture,prime,release,tape,wait,whole,wholeStyle} from './load';
+import {arrived,bestCodec,coverReady,filmUrl,lightSong,OLD,picture,prime,release,scenes,tape,wait,whole,wholeStyle} from './load';
 import type {Fx} from './fx';
 import type {Still} from './film';
 import type {Beat,Cinema} from './cinema';
@@ -96,11 +96,11 @@ export default function Home(){
   const ctrl=new AbortController(),off=()=>ctrl.signal.aborted,p=new URLSearchParams(location.search),ask=wished(p);let moved=-1e4;
   const move=()=>{moved=performance.now()};addEventListener('scroll',move,{passive:true});
   // The script in the page has kept a tap made before this code arrived.
-  const w=window as Window&{s3Tap?:number};if(w.s3Tap===1)tapped.current=true;w.s3Tap=2;
+  const w=window as Window&{s3Tap?:number};if(w.s3Tap===1)tapped.current=true;w.s3Tap=2;try{sessionStorage.removeItem('s3.again')}catch{}
   void (async()=>{
    const manual=p.get('mode')==='manual',speed=ask.phone&&!manual?undefined:bench(),codec=bestCodec(),cover=await coverReady();
    if(cover&&opening.current)opening.current.poster=cover;
-   const [engine]=await Promise.all([import('./engine').catch(()=>null),wholeStyle()]),env=readEnv({bench:await speed,mbps:measureMbps()});if(off())return;
+   const [engine]=await Promise.all([scenes(),wholeStyle()]),env=readEnv({bench:await speed,mbps:measureMbps()});if(off())return;
    const auto={phone:phoneLevel(env),net:netLevel(env)},phone=ask.phone||auto.phone,net=ask.net||auto.net,small=phone===1||net===1,ext=/\.avif$/.test(cover)?'.avif':'.webp',base='/media/scene/'+(small?'s/':'');
    info.current={auto,mbps:env.mbps};setLevel({phone,net});setLook(tierOf(phone));setPics({base,ext});if(net===1&&lightSong())setSong('music-s.webm');
    if(manual)void import('./picker').then(m=>setPicker(()=>m.Picker)).catch(()=>{});

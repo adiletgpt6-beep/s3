@@ -9,6 +9,10 @@
  // Only the letters of this language, only a picture that suits this connection.
  var level=p.get('net')||{light:1,lite:1,medium:2,high:3,ultra:3}[p.get('quality')||p.get('q')],weak=level?level==1:c.saveData||/2g|3g/.test(c.effectiveType||'')||c.downlink>0&&c.downlink<1.5||n.deviceMemory<=1;
  var f=d.createElement('link');f.rel='preload';f.as='font';f.type='font/woff2';f.crossOrigin='';f.href='/fonts/cormorant-'+(W[lang][5]?'lat':'cyr')+'.woff2';d.head.appendChild(f);
+ // The code of the page has not arrived (a broken line): the page starts again by itself, no more than three times.
+ w.s3Again=function(){
+  try{var k='s3.again',c=+sessionStorage.getItem(k)||0;if(c<3){sessionStorage.setItem(k,c+1);setTimeout(function(){location.reload()},1200*(c+1))}}catch(e){}
+ };
  // The words appear in their own letters and do not blink; whoever has a very slow line waits no more than 0.8 s.
  function ink(){root.classList.remove('wait')}
  root.classList.add('wait');setTimeout(ink,800);
