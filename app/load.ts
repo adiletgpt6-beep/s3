@@ -33,7 +33,7 @@ export function coverReady():Promise<string>{
  });
 }
 
-/** The page is older than the last publication and its files are gone: it starts again (app/early.js, three times at most). */
+/** The server refuses a file (the page is older than the last publication, or the host wants to see a browser first): the page starts again (app/early.js, three times at most). */
 const again=()=>{(window as Window&{s3Again?:()=>void}).s3Again?.();return wait(4000)};
 /** The build leaves in the page only the look of the cover (scripts/light.mjs); the whole style sheet comes after it. Without it nothing may open, so a broken line is asked until it answers. */
 export async function wholeStyle(){
@@ -51,7 +51,7 @@ export async function wholeStyle(){
  */
 export async function scenes(){
  for(const url of (document.body.dataset.engine||'').split(' ').filter(Boolean))for(let n=1;n<6;n++){
-  try{const r=await fetch(url);if(r.status===404){await again();break}if(r.ok&&await r.arrayBuffer())break}catch{}
+  try{const r=await fetch(url);if(!r.ok&&r.status<500){await again();break}if(r.ok&&await r.arrayBuffer())break}catch{}
   await wait(700*n);
  }
  return import('./engine').catch(()=>null);
