@@ -2,7 +2,7 @@
 Stage 1: mobile-first Next.js invitation, six languages, two supplied videos, automatic/manual quality. No admin, API, analytics or database. RSVP demo is stored in localStorage on the guest's device.
 - `npm install && npm run dev`
 - `npm run build` creates static export in out/
-- `/?mode=manual&quality=lite`, medium, ultra
+- `/` for guests and the catalogue: everything is chosen automatically. `/?mode=manual` is the owner's link: the same page with a quality panel. `?quality=lite|medium|ultra`, `?phone=1..3` and `?net=1..3` force a level on either of them
 - `/?guest=Асан&lang=ky`
 - Wedding details are demonstration values in app/config.ts.
 - Three independent H.264 encodes 360/540/720, silent video and separate audio track. Source 3 is only visual inspiration, not site content.
@@ -12,7 +12,7 @@ V2: separate language and temporary quality controls, RSVP shortcut, hand pointi
 
 V3: S3 is a first-class template in the shared owner/client admin. The site exposes /sakinah-invitation.json for connection checks and sends view/open/reply events to the same public API as S1/S2. Personal UUID links load the server reply; public replies are confirmed only after HTTP 204. A code must be issued in the owner cabinet before live guest access. Codes are never stored in this repository. Copies must replace invitationSiteId and deploy to their own verified origin.
 
-V4 (optimization, same approach as S1/S2): quality is chosen automatically in `app/quality.ts` — phone tier (S1: memory, cores, screen) capped by network (S2: Save-Data/2G → lite, 3G or downlink < 1.5 → medium) and by the measured download speed of the page (needed on iPhone, which has no Network Information API: < 0.8 Mbit/s → lite, < 2.5 → medium). The opening film is preloaded while the cover is shown (not on Save-Data/2G); the scroll film is downloaded into memory during the opening on Chrome/Android and loaded natively on iOS/Safari (WebKit blob issue from S2), with one direct retry and a fallback to posters after repeated slow seeks. On 2G or Save-Data (as in S2) no film is loaded at all: the invitation fades in at once over the posters. `story-ultra.mp4` re-encoded with a keyframe every 12 frames for smooth scrubbing (lite/medium already ~11). Font is WOFF2 (WOFF fallback), cover and font are preloaded, music has faststart, media/fonts are cached via `vercel.json`. `npm run check` = types + unit tests + build.
+V4 (optimization): replaced by V10 below. Still true: on Save-Data no film is loaded, iOS/Safari plays the scroll film straight from the network (WebKit blob issue from S2) while other browsers keep it in memory, media and fonts are cached via `vercel.json`, `npm run check` = types + unit tests + build.
 
 V5: `noindex` (invitations are personal), a tab/home-screen icon (`app/icon.png`, `app/apple-icon.png`) and a JPEG link preview (`public/og.jpg`, 1200x630), because some messengers do not show WebP.
 
@@ -24,7 +24,7 @@ Timed effects (`data-live` / `data-on`): the letter writes itself, date drums, w
 
 Opening: `app/opening.ts` lays light, doves, petals and rings over `opening-*.mp4` by the film clock (beats are in seconds of the film), speeds up its slow middle and opens the invitation at the brightest moment; "skip" and any film failure still go straight to the first scene. The cover no longer shows the date. `@keyframes` names are shared with `globals.css`: keep them unique.
 
-Speed: the tier (`data-quality`: files) is the lower of phone and connection, the look (class on `.shell`: effects) follows the phone alone. `lite` files are `film/opening-lite.mp4` and `media/scene/s/*`. On 2G the opening plays on its own clock over the cover, a tap made before the code arrives is remembered (`layout.tsx`), pictures come first and the light film last; Save-Data never loads films. Far scenes carry `data-far` (animations stopped, layers released); a phone that keeps missing frames gets `data-calm` 1, then 2. When adding effects: no blur filters or blending on moving pictures outside `.ultra`, no element larger than the screen (scale a small one).
+Speed of the scenes: far scenes carry `data-far` (animations stopped, layers released); a phone that keeps missing frames gets `data-calm` 1, then 2. When adding effects: no blur filters or blending on moving pictures outside `.ultra`, no element larger than the screen (scale a small one). What is loaded and when: V10.
 
 Calendar: one button for every guest (`app/event.ts`). iPhone, iPad, Safari on a Mac and Huawei phones without Google open `/calendar/<lang>.ics` in their own calendar; all others open Google Calendar with the wedding filled in. Names, time and place come from `app/config.ts`, so a copy needs no changes here. The response headers are in `vercel.json`.
 
@@ -43,3 +43,12 @@ V9 ("Watch as a film"): a button on the first screen (and at the end) lets the i
 - The last scene is `100lvh + 15svh` high: when the address bar of a phone hides, the window grows, and a shorter page ended before the fireworks began. The lower bar and the corner roses follow the real edge of the screen (`dvh`).
 
 Dates: `app/dates.ts` has its own month and weekday names for Kyrgyz, Kazakh and Uzbek, because Chrome on many devices does not know these languages and wrote "2027 M08 14" or switched to English.
+
+V10 (speed): weak, average and good phones and connections are served differently, without asking anybody.
+- Phone and connection are two separate levels, 1 to 3 (`app/quality.ts`, tests in `tests/quality.test.ts`). The phone decides how much moves and shines (class of `.shell`: `lite | medium | ultra`), the connection decides which films and pictures are fetched and in which order. The phone is judged by memory, cores and screen and by a small calculation (`bench`), the connection by the real speed of the page's own files, then by what the browser says. `data-phone`, `data-net`, `data-opening`, `data-film` on `<main>` show what has been chosen.
+- The first visit was 292 KB before the button worked, now it is about 100 KB (67 KB on a weak connection). `npm run build` = `next build` + `scripts/light.mjs`: the finished `out/index.html` gets the same components with Preact instead of React, the style of the cover inside the page, and everything else in files that come later. `next dev` works as usual. If the page does not look as the script expects, the build stops.
+- `app/early.js` stands in the page itself and runs before the first paint: language and guest name on the cover, the right cover picture, only the letters of this language, an early tap is remembered, a page whose code was lost on the way starts again.
+- `app/page.tsx` then fetches one thing after another (`app/load.ts`): scenes (`app/engine.ts`) and the whole style sheet, opening film, first pictures, scroll film, the other pictures, the song after the tap. A lost request is repeated. On the slowest lines the pictures come before the film and the opening runs without its film.
+- Films exist in three sizes (360p, 540p, 720p) and three formats: AV1 for Chrome, HEVC for Apple, H.264 for everybody else and as a spare. `chooseFilm` takes the sharpest one that arrives in time; its sizes are in `WEIGHT`, a test compares them with the files. Pictures are AVIF with WebP beside them; `scene/s/` and `cover-s` are the small set; `music-s.webm` is the light song. After changing a picture or a film make all its versions again.
+- The font is cut into `cormorant-cyr.woff2` and `cormorant-lat.woff2`; rare letters still come from `cormorant.woff2`.
+- `app/picker.tsx` is the owner's quality panel. Guests never load it.

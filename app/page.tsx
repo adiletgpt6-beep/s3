@@ -114,7 +114,9 @@ export default function Home(){
    if(first&&phase.current!=='open'&&!(slow&&phase.current!=='cover')){
     const c=chooseFilm('opening',phone,net,pace(),best);let now:Codec=c.codec;
     const put=()=>{setPlayed(o=>({...o,opening:c.tier+' '+now}));first.preload='auto';first.src=filmUrl('opening',c.tier,now);if(phase.current==='opening')void first.play()?.catch(()=>{});else prime(first,()=>phase.current==='cover')};
-    spare.current=()=>{if(now!=='h264'){best=OLD;now='h264';put()}};put();
+    let lost=false;
+    // The first failure may be the line, so the same film is asked once more.
+    spare.current=()=>{if(now==='h264')return;if(!lost&&first.error?.code!==3)lost=true;else{best=OLD;now='h264'}put()};put();
     await arrived(first,()=>off()||alone.current||phase.current==='open');spare.current=()=>{};
    }
    // Between swipes only: a picture that arrives during a swipe costs frames.
