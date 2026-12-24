@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/light.mjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --no-warnings --test tests/*.test.ts",
@@ -16,10 +16,13 @@
     "react-dom": "19.1.0"
   },
   "devDependencies": {
-    "typescript": "^5.8.3",
     "@types/node": "^22",
     "@types/react": "^19",
-    "@types/react-dom": "^19"
+    "@types/react-dom": "^19",
+    "esbuild": "0.28.2",
+    "postcss": "^8.5.23",
+    "preact": "10.29.8",
+    "typescript": "^5.8.3"
   },
   "overrides": {
     "postcss": "^8.5.23"

@@ -5,7 +5,7 @@ import type {Tier} from './quality';
  * shader, so the processor only passes a few numbers per frame. Without WebGL there is simply no stardust:
  * the names and the rings then appear the way they did before.
  */
-export type Stardust={write(letters:HTMLElement[]):boolean;gather(k:number):void;blow(k:number):void;rings(form:number,cx:number,cy:number,r:number,alpha:number):void;burst(x:number,y:number,power?:number):void;destroy():void};
+export type Stardust={ready():boolean;write(letters:HTMLElement[]):boolean;gather(k:number):void;blow(k:number):void;rings(form:number,cx:number,cy:number,r:number,alpha:number):void;burst(x:number,y:number,power?:number):void;destroy():void};
 const VERTEX=`precision highp float;
 attribute vec4 a;attribute vec2 h;uniform float mode,T,K,B,dpr;uniform vec2 res;uniform vec4 box;uniform vec3 tone;varying vec4 c;
 void main(){
@@ -46,19 +46,20 @@ export function createStardust(canvas:HTMLCanvasElement,tier:Tier):Stardust|null
  const program=gl.createProgram()!;
  for(const [type,code] of [[gl.VERTEX_SHADER,VERTEX],[gl.FRAGMENT_SHADER,FRAGMENT]] as const){const s=gl.createShader(type)!;gl.shaderSource(s,code);gl.compileShader(s);gl.attachShader(program,s)}
  gl.bindAttribLocation(program,0,'a');gl.bindAttribLocation(program,1,'h');gl.linkProgram(program);
- if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
  const N=tier==='ultra'?4600:tier==='medium'?2800:1400,dpr=Math.min(devicePixelRatio||1,tier==='ultra'?2:tier==='medium'?1.5:1.2),seeds=new Float32Array(N*4);
  for(let i=0;i<seeds.length;i++)seeds[i]=Math.random();
- const u=(n:string)=>gl.getUniformLocation(program,n),at={mode:u('mode'),T:u('T'),K:u('K'),B:u('B'),dpr:u('dpr'),res:u('res'),box:u('box'),tone:u('tone')};
  const buffer=(i:number,size:number,data:Float32Array)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,0,0);return b};
- gl.useProgram(program);buffer(0,4,seeds);const homes=buffer(1,2,new Float32Array(N*2));
+ buffer(0,4,seeds);const homes=buffer(1,2,new Float32Array(N*2));
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.clearColor(0,0,0,0);
+ const u=(n:string)=>gl.getUniformLocation(program,n),places=()=>({mode:u('mode'),T:u('T'),K:u('K'),B:u('B'),dpr:u('dpr'),res:u('res'),box:u('box'),tone:u('tone')});let at:ReturnType<typeof places>;
+ // The driver builds the shader in the background. The first question about it stops the page until it is done, so it is asked only when the lights are needed.
+ const ready=()=>{if(!at&&!lost){if(gl.getProgramParameter(program,gl.LINK_STATUS)){gl.useProgram(program);at=places()}else lost=true}return !lost};
  let w=0,h=0,raf=0,lost=false,shown=false,last=0,slow=0,share=1;const born=performance.now();
  const name={k:0,b:1,box:[0,1,0,0]},ring={k:0,box:[0,0,0,0]},shots:{t:number;box:number[];tone:number[]}[]=[];
  function fit(){const W=canvas.clientWidth||innerWidth,H=canvas.clientHeight||innerHeight;if(W===w&&H===h&&canvas.width>1)return;w=W;h=H;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);gl!.viewport(0,0,canvas.width,canvas.height)}
  const busy=()=>(name.k>0&&name.b<1)||ring.box[3]>.004||shots.length>0;
  function frame(){
-  raf=0;if(lost)return;
+  raf=0;if(!ready())return;
   if(!busy()){if(shown){shown=false;canvas.style.display='none';canvas.width=canvas.height=1}return}
   if(!shown){shown=true;canvas.style.display='block';w=0}fit();
   const now=performance.now(),T=(now-born)/1000,gap=now-last;last=now;
@@ -73,9 +74,10 @@ export function createStardust(canvas:HTMLCanvasElement,tier:Tier):Stardust|null
  const wake=()=>{if(!raf&&!lost)raf=requestAnimationFrame(frame)};
  const loss=(e:Event)=>{e.preventDefault();lost=true;canvas.style.display='none'};canvas.addEventListener('webglcontextlost',loss);canvas.style.display='none';
  return{
+  ready,
   /** Takes the letters as they stand on the screen and finds a place in them for every grain. */
   write(letters){
-   if(lost)return false;const frameBox=canvas.parentElement!.getBoundingClientRect(),c=document.createElement('canvas'),W=canvas.parentElement!.clientWidth,H=innerHeight;c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});if(!g)return false;
+   if(!ready())return false;const frameBox=canvas.parentElement!.getBoundingClientRect(),c=document.createElement('canvas'),W=canvas.parentElement!.clientWidth,H=innerHeight;c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});if(!g)return false;
    let left=W,right=0,high=H,low=0;g.fillStyle='#fff';g.textBaseline='alphabetic';g.textAlign='center';
    for(const l of letters){const b=l.getBoundingClientRect(),s=getComputedStyle(l);if(!b.width)continue;g.font=`${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;const m=g.measureText('Нg'),up=m.fontBoundingBoxAscent||parseFloat(s.fontSize)*.92,down=m.fontBoundingBoxDescent||parseFloat(s.fontSize)*.29;
     g.fillText(l.textContent||'',b.left-frameBox.left+b.width/2,b.top+b.height/2+(up-down)/2);left=Math.min(left,b.left-frameBox.left);right=Math.max(right,b.right-frameBox.left);high=Math.min(high,b.top);low=Math.max(low,b.bottom)}

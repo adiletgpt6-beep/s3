@@ -8,11 +8,11 @@ type Dust={ring:number;t:number;off:number;sx:number;sy:number;s:number;p:number
 export type Fx={ambient(petals:boolean,dust:boolean):void;storm(power?:number):void;burst(x:number,y:number,n:number,power?:number):void;sparks(x:number,y:number,n:number,power?:number):void;trail(x:number,y:number):void;lanterns(on:boolean):void;bloom(x:number,y:number,n:number):void;rings(form:number,cx:number,cy:number,r:number,alpha:number):void;wind(v:number):void;flare(x:number,y:number,size?:number,go?:number):void;destroy():void};
 const TAU=Math.PI*2,rnd=(a:number,b:number)=>a+Math.random()*(b-a),clamp=(v:number)=>Math.max(0,Math.min(1,v));
 
-export function createFx(canvas:HTMLCanvasElement,tier:Tier,still:boolean):Fx{
+export function createFx(canvas:HTMLCanvasElement,tier:Tier,still:boolean,picture:string):Fx{
  const ctx=canvas.getContext('2d');
  const none=()=>{};
  if(!ctx||still)return {ambient:none,storm:none,burst:none,sparks:none,trail:none,lanterns:none,bloom:none,rings:none,wind:none,flare:none,destroy:none};
- const sheet=new Image();sheet.src='/media/scene/petals.webp';
+ const sheet=new Image();sheet.src=picture;
  const glow=document.createElement('canvas');glow.width=glow.height=48;
  {const g=glow.getContext('2d')!,q=g.createRadialGradient(24,24,0,24,24,24);q.addColorStop(0,'#fffdf0');q.addColorStop(.16,'#ffe9ae');q.addColorStop(.45,'#e9b95a55');q.addColorStop(1,'#e9b95a00');g.fillStyle=q;g.fillRect(0,0,48,48)}
  // A paper sky lantern, lit from below.
