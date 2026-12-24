@@ -4,7 +4,7 @@ import {dict,langs,labels,wedding,type Lang} from './config';
 import {weddingDates} from './dates';
 import {DemoActions} from './demo-actions';
 import {calendarLink} from './event';
-import {bench,chooseFilm,measureMbps,netLevel,phoneLevel,readEnv,tierOf,wished,type Codec,type Level,type Part,type Tier} from './quality';
+import {bench,chooseFilm,measureMbps,netLevel,phoneLevel,readEnv,seconds,tierOf,wished,type Codec,type Level,type Part,type Tier} from './quality';
 import {arrived,bestCodec,coverReady,filmUrl,lightSong,OLD,picture,prime,release,scenes,tape,wait,whole,wholeStyle} from './load';
 import type {Fx} from './fx';
 import type {Still} from './film';
@@ -126,7 +126,7 @@ export default function Home(){
    // On the slowest lines the still pictures carry the story first, the film joins when everything else has arrived.
    if(slow)await later();
    const load=async(best=OLD)=>{
-    const c=chooseFilm('film',phone,net,pace(),best),v=await tape(filmUrl('film',c.tier,c.codec),ctrl.signal);if(off())return release(v);
+    const c=chooseFilm('film',phone,net,pace(),best),flow=net===1||seconds('film',c.tier,c.codec,pace())>3,v=await tape(filmUrl('film',c.tier,c.codec),ctrl.signal,flow);if(off())return release(v);
     v.onloadeddata=()=>v.classList.add('ready');v.onerror=()=>{if(story.current!==v||off())return;setClip(null);release(v);if(c.codec!=='h264')void load().catch(()=>{})};
     await quiet();story.current=v;setPlayed(o=>({...o,film:c.tier+' '+c.codec}));setClip(v);prime(v,()=>phase.current!=='open');
     await arrived(v,off,6000);

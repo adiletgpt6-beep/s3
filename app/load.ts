@@ -71,10 +71,14 @@ export function prime(v:HTMLVideoElement,resting:()=>boolean){
  if(prefersNativeVideo())v.play()?.then(()=>{if(resting()){v.pause();v.currentTime=0}}).catch(()=>{});
 }
 
-/** The scroll film gets its element before it is needed, so at the reveal it is on the screen at once. In memory (not on Apple devices) seeking is instant. */
-export async function tape(url:string,signal:AbortSignal):Promise<HTMLVideoElement>{
+/**
+ * The scroll film gets its element before it is needed, so at the reveal it is on the screen at once. In memory (not on
+ * Apple devices) seeking is instant; a film that would come too late that way (`flow`) runs straight from the network
+ * while the rest of it is still coming.
+ */
+export async function tape(url:string,signal:AbortSignal,flow:boolean):Promise<HTMLVideoElement>{
  let src=url;
- if(!prefersNativeVideo()){
+ if(!flow&&!prefersNativeVideo()){
   // A line that has gone silent is asked once more.
   for(let n=0;;n++)try{
    const own=new AbortController(),end=()=>own.abort();let quiet=setTimeout(end,9000);signal.addEventListener('abort',end);

@@ -59,6 +59,8 @@ export const WEIGHT:Record<Part,Record<Codec,[number,number,number]>>={
 /** Seconds: the opening film arrives while the guest reads the cover, the scroll film also has the time of the opening. */
 const PATIENCE:Record<Part,number>={opening:2.5,film:6.5};
 
+/** How long this film is on its way, seconds; an unknown line counts as a fast one. */
+export const seconds=(part:Part,tier:Tier,codec:Codec,mbps?:number)=>mbps?WEIGHT[part][codec][TIERS.indexOf(tier)]*8.2/1000/mbps:0;
 /**
  * The sharpest film for this connection that is also here in time. `best` is the lightest format the phone plays and
  * whether its video chip does the work: without that help a weak phone gets a new format only in the smallest size.
@@ -66,7 +68,7 @@ const PATIENCE:Record<Part,number>={opening:2.5,film:6.5};
 export function chooseFilm(part:Part,phone:Level,net:Level,mbps:number|undefined,best:{codec:Codec;hard:boolean}):{tier:Tier;codec:Codec}{
  const codec=phone===1&&!best.hard?'h264':best.codec;
  for(let l=Math.min(phone===1?2:3,net);l>1;l--)
-  if(mbps===undefined||WEIGHT[part][codec][l-1]*8.2/1000/mbps<=PATIENCE[part])return{tier:TIERS[l-1],codec};
+  if(seconds(part,tierOf(l as Level),codec,mbps)<=PATIENCE[part])return{tier:tierOf(l as Level),codec};
  return{tier:'lite',codec:best.codec};
 }
 
