@@ -20,6 +20,9 @@ export async function bestCodec():Promise<Best>{
  }catch{return OLD}
 }
 
+/** The same song at half the weight for weak connections; Apple devices keep the usual file, they do not all know this one. */
+export const lightSong=()=>!prefersNativeVideo()&&!!document.createElement('audio').canPlayType('audio/webm; codecs="opus"');
+
 /** The first picture is whole (or will not come); gives its address: the format in which the other pictures are fetched too. */
 export function coverReady():Promise<string>{
  const i=document.querySelector<HTMLImageElement>('.cover-image img');

@@ -130,7 +130,7 @@ export function mountStage(shell:HTMLElement,fx:Fx,dust:Stardust|null):()=>void{
  {// The countdown wreath hangs on gold chains, swings with the scroll, then the guest flies through it.
   const swing=$('swing'),wreath=$('wreath'),inside=$('wreath-in');let a=0,v=0;
   const hang=once(()=>{const [x,y]=middle(inside);fx.flare(x-view.w*.2,y-view.h*.17,1,.5)});
-  ticks.push(dt=>{const tr=by.count;if(!tr?.near)return;v+=(-a*.012-v*.045+clamp(view.speed,-60,60)*.0045)*dt;a+=v*dt;dirty=dirty||Math.abs(v)>.002});
+  ticks.push(dt=>{const tr=by.count;if(!tr?.near)return;v+=(-a*.012-v*.045+clamp(view.speed,-60,60)*.0045)*dt;a+=v*dt});
   track('count',(u,end)=>{
    const c=come(u,-.6,.1),f=quick(u,end-1.02,end-.25);
    put(swing,{y:-view.h*1.05*c,r:a+Math.sin(t*.9)*1.1,o:span(u,-.64,-.56)});

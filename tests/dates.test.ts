@@ -12,10 +12,15 @@ test('the date is written as a browser that knows the language writes it',()=>{
   assert.deepEqual(weekdays,Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(locale[lang],{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2027,7,2+i))).replace('.','')));
  }
 });
-test('no language is left to the browser that may not know it',()=>{
+test('nothing is asked of the browser: it may not know the language, and the answer is slow',()=>{
  const real=Intl.DateTimeFormat;
- // A browser without these languages: only the ones that every browser has.
- const poor=function(l:string,o:Intl.DateTimeFormatOptions){if(/^(ky|kk|uz)/.test(l))throw Error('unknown language '+l);return new real(l,o)} as unknown as typeof Intl.DateTimeFormat;
- Intl.DateTimeFormat=poor;
+ Intl.DateTimeFormat=function(){throw Error('asked')} as unknown as typeof Intl.DateTimeFormat;
  try{for(const lang of langs)assert.match(weddingDates(lang,new Date(wedding.date)).dateLabel,/14/)}finally{Intl.DateTimeFormat=real}
+});
+test('every month of the year in every language',()=>{
+ for(const lang of langs)for(let i=0;i<12;i++){
+  const date=new Date(Date.UTC(2027,i,14,9)),say=(o:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat(locale[lang],{timeZone:'Asia/Bishkek',...o}).format(date).replace(/\u00a0/g,' '),{dateLabel,month}=weddingDates(lang,date);
+  assert.equal(dateLabel,say({day:'numeric',month:'long',year:'numeric'}));
+  if(/ru|tr|en/.test(lang))assert.equal(month,say({month:'long',year:'numeric'}));
+ }
 });

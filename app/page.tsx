@@ -5,7 +5,7 @@ import {weddingDates} from './dates';
 import {DemoActions} from './demo-actions';
 import {calendarLink} from './event';
 import {bench,chooseFilm,measureMbps,netLevel,phoneLevel,readEnv,tierOf,wished,type Codec,type Level,type Part,type Tier} from './quality';
-import {arrived,bestCodec,coverReady,filmUrl,OLD,picture,prime,release,tape,wait,whole,wholeStyle} from './load';
+import {arrived,bestCodec,coverReady,filmUrl,lightSong,OLD,picture,prime,release,tape,wait,whole,wholeStyle} from './load';
 import type {Fx} from './fx';
 import type {Still} from './film';
 import type {Beat,Cinema} from './cinema';
@@ -54,7 +54,7 @@ export default function Home(){
  const shell=useRef<HTMLElement>(null),dustCanvas=useRef<HTMLCanvasElement>(null),fx=useRef<Fx|null>(null),veil=useRef<HTMLDivElement>(null),portal=useRef<HTMLDivElement>(null),holdFrame=useRef<HTMLCanvasElement>(null),grainFrame=useRef<HTMLCanvasElement>(null),lightCanvas=useRef<HTMLCanvasElement>(null),stardust=useRef<Stardust|null>(null);
  const [flat,setFlat]=useState(false);
  // The engine; what has been chosen for this phone and this connection; the scroll film.
- const [kit,setKit]=useState<Kit|null>(null),[level,setLevel]=useState<{phone:Level;net:Level}>({phone:2,net:2}),[pics,setPics]=useState({base:'/media/scene/',ext:'.webp'}),[clip,setClip]=useState<HTMLVideoElement|null>(null),[played,setPlayed]=useState<Partial<Record<Part,string>>>({});
+ const [kit,setKit]=useState<Kit|null>(null),[level,setLevel]=useState<{phone:Level;net:Level}>({phone:2,net:2}),[pics,setPics]=useState({base:'/media/scene/',ext:'.webp'}),[clip,setClip]=useState<HTMLVideoElement|null>(null),[played,setPlayed]=useState<Partial<Record<Part,string>>>({}),[song,setSong]=useState('music.m4a');
  // The guest has tapped before everything was here; the opening goes on without its film; there are no moving scenes at all.
  const tapped=useRef(false),alone=useRef(false),bare=useRef(false),spare=useRef<()=>void>(()=>{});
  const [Picker,setPicker]=useState<ComponentType<QualityInfo>|null>(null),info=useRef<Pick<QualityInfo,'auto'|'mbps'>>({});
@@ -102,7 +102,7 @@ export default function Home(){
    if(cover&&opening.current)opening.current.poster=cover;
    const [engine]=await Promise.all([import('./engine').catch(()=>null),wholeStyle()]),env=readEnv({bench:await speed,mbps:measureMbps()});if(off())return;
    const auto={phone:phoneLevel(env),net:netLevel(env)},phone=ask.phone||auto.phone,net=ask.net||auto.net,small=phone===1||net===1,ext=/\.avif$/.test(cover)?'.avif':'.webp',base='/media/scene/'+(small?'s/':'');
-   info.current={auto,mbps:env.mbps};setLevel({phone,net});setLook(tierOf(phone));setPics({base,ext});
+   info.current={auto,mbps:env.mbps};setLevel({phone,net});setLook(tierOf(phone));setPics({base,ext});if(net===1&&lightSong())setSong('music-s.webm');
    if(manual)void import('./picker').then(m=>setPicker(()=>m.Picker)).catch(()=>{});
    // Without the engine the invitation is still complete, only nothing moves.
    if(!engine){bare.current=true;setFlat(true);if(tapped.current)begin();return}
@@ -154,8 +154,8 @@ export default function Home(){
   if(shell.current&&!reducedMotion()){const w=shell.current.clientWidth;fx.current?.sparks(w/2,innerHeight/2,90,8);navigator.vibrate?.(18)}
   const v=opening.current;if(reducedMotion()||!v||!fx.current||!portal.current){reveal();return}
   watchdog.current=setTimeout(reveal,14000);
-  // On a weak line the film takes part only if it is already here: it must not stop half way.
-  if(!v.getAttribute('src')||level.net===1&&!whole(v)&&v.readyState<4){alone.current=true;v.removeAttribute('src');v.load();return}
+  // On a weak line the film takes part only if it will not stop half way: it is here, or the rest comes faster than it plays.
+  if(!v.getAttribute('src')||level.net===1&&!whole(v)&&v.readyState<4&&!(v.readyState>1&&(info.current.mbps||0)>.6)){alone.current=true;v.removeAttribute('src');v.load();return}
   v.muted=true;v.play().catch(()=>{});
  }
  useEffect(()=>{if(kit&&look!=='lite'&&stage!=='cover'&&grainFrame.current)kit.grain(grainFrame.current)},[kit,look,stage]);
@@ -218,7 +218,7 @@ export default function Home(){
  const calendar=calendarLink(lang,stage==='open'?navigator.userAgent:'');
  const pic=(n:string)=>pics.base+n+pics.ext,still=(n:string)=>'url('+media+'still-'+n+pics.ext+')';
  return <main ref={shell} className={'shell '+look+(flat?' flat':'')} style={kit?{'--dove':'url('+pic('dove')+')','--icons':'url('+pic('icons')+')','--silk':'url('+media+'scene/silk'+pics.ext+')'} as CSSProperties:undefined} data-stage={stage} data-phone={level.phone} data-net={level.net} data-opening={played.opening} data-film={played.film} data-show={show}>
- <audio ref={audio} src={media+'music.m4a'} preload="none" loop/>
+ <audio ref={audio} src={media+song} preload="none" loop/>
  <canvas ref={dustCanvas} className="fx" aria-hidden="true"/><canvas ref={lightCanvas} className="fx stardust" aria-hidden="true"/><div ref={veil} className="veil" aria-hidden="true"/><div ref={portal} className="portal" aria-hidden="true"><i className="core"/><i className="rays"/>{[0,1,2].map(i=><i className="wave" key={i}/>)}{[0,1,2,3,4,5,6].map(i=><i className="bird" key={i}><i/></i>)}<i className="whiteout"/></div>
  <header className="top">
  <button type="button" className="pill lang-pill" suppressHydrationWarning aria-label={d.language} aria-haspopup="dialog" aria-expanded={menu==='language'} onClick={()=>setMenu(menu==='language'?null:'language')}>{lang.toUpperCase()} <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3"/></svg></button>

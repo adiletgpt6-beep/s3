@@ -103,14 +103,17 @@ export function measureMbps():number|undefined{
  }catch{return}
 }
 
-/** A small calculation like those the scenes make, milliseconds: the best of a few tries, a busy moment does not count. */
-export async function bench(tries=4):Promise<number>{
- const p=new Float64Array(1024);let best=1e3;
- for(let n=0;n<tries;n++){
-  const t=performance.now();let s=0;
-  for(let i=0;i<90000;i++){const k=i&1023,v=Math.sin(i*.013+s*1e-9);p[k]+=(v-p[k])*.24;s+=p[(k*7)&1023]*v}
-  best=Math.min(best,performance.now()-t+(s===Infinity?1:0));
+function work(p:Float64Array,n:number){let s=0;for(let i=0;i<n;i++){const k=i&1023,v=Math.sin(i*.013+s*1e-9);p[k]+=(v-p[k])*.24;s+=p[(k*7)&1023]*v}return s}
+/**
+ * A small calculation like those the scenes make, milliseconds: the best of a few tries, a busy moment does not count.
+ * Every try is a task of its own and the first ones are short, so that even the slowest phone stays responsive.
+ */
+export async function bench(tries=6):Promise<number>{
+ const p=new Float64Array(1024),whole=90000;let best=1e3,n=whole/6;
+ for(let i=0;i<tries;i++){
   await new Promise(r=>setTimeout(r));
+  const t=performance.now(),sum=work(p,n),ms=(performance.now()-t)*whole/n;
+  if(sum===sum&&i)best=Math.min(best,ms);if(ms<45)n=whole;
  }
  return best;
 }
