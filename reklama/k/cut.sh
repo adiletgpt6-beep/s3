@@ -1,0 +1,6 @@
+#!/bin/bash
+# cut.sh out.mp4 lang W plates workers [f0 f1] : the montage in pieces, `workers` at a time, joined with the sound. PRE=1: what is the same in all languages is counted once and kept beside the plates (5.5 GB)
+AD="$(cd "$(dirname "$0")/.." && pwd)"; export AD; cd "$AD"; o=$1; l=$2; W=$3; pl=$4; n=$5; a=${6:-0}; b=${7:-758}; d=seg/$(basename $o .mp4); mkdir -p $d out; rm -f $d/*
+c=$(( (b-a+1+n*3-1)/(n*3) )); for ((i=0;i<n*3;i++)); do s=$((a+i*c)); e=$((s+c-1)); [ $e -gt $b ] && e=$b; [ $s -le $b ] && printf '%s\n' "$(printf %02d $i) $s $e"; done | xargs -P $n -I{} sh -c 'set -- {}; nice -n 2 ${PY:-python3} k/comp.py seg '"$d"'/$1.mp4 '"$l $W $pl"' $2 $3 > '"$d"'/$1.txt 2>&1'
+for f in $d/*.mp4; do echo "file '$AD/$f'"; done > $d/list.txt; T=$(python3 -c "print($a/30)"); D=$(python3 -c "print(($b-$a+1)/30)")
+ffmpeg -v error -y -f concat -safe 0 -i $d/list.txt -ss $T -t $D -i snd/mix.wav -map 0:v -map 1:a -c:v libx264 -preset ${P:-medium} -crf ${Q:-20} -maxrate 14M -bufsize 21M -profile:v high -level 4.1 -g 60 -bf 2 -aq-mode 3 -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -c:a aac -b:a 256k -ar 48000 -t $D -movflags +faststart $o; cat $d/*.txt | grep -v SEG; ls -la $o

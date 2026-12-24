@@ -1,0 +1,13 @@
+pl/
+ps/
+scr/
+ui/
+snd/
+m/
+log/
+out/
+seg/
+t/
+tex/film/
+tex/*.exr
+__pycache__/

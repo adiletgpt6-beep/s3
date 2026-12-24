@@ -1,0 +1,609 @@
+
+--- a/app/cinema.ts	2026-12-23 12:19:14.493922588 +0000
++++ b/app/cinema.ts	2026-12-23 16:03:27.808510885 +0000
+@@ -1,156 +1,70 @@
+ /**
+- * "Watch as a film": the invitation turns its own pages, from the titles to the fireworks. The director only
+- * moves the scroll, so every scene plays exactly as it does under a finger. Cuts wait for a strong beat of the
+- * music. Any touch stops the film, and it goes on from the place where the guest has left the page.
++ * The director of the reel. The same film as "Watch as a film" on the site, cut anew: it goes on straight from the
++ * opening, and every event stands on its own beat of the song.
+  */
++import {song} from './reelmedia';
+ export type Beat={first:number;bar:number};
+-/**
+- * Shared with the scenes (stage.ts) and the projectionist (film.ts).
+- * `on`: the film leads the page; `shut`: the black bars close like eyelids; `pulse`: a quarter of a bar, seconds.
+- */
+ export const reel={on:false,shut:0,pulse:0};
+-
+-/** Seconds until the first strong beat at least `least` seconds away; `at` is the place in the song, `length` its loop. */
+-export function untilBeat(beat:Beat|null,at:number,length:number,least:number,step=1){
+- if(!beat)return least;const gap=beat.bar*step;
+- for(let pass=0;pass<3;pass++){
+-  const start=pass*length+beat.first-at,wait=start+Math.max(0,Math.ceil((least-start)/gap-1e-6))*gap;
+-  if(wait<(pass+1)*length-at)return wait;
+- }
+- return least;
+-}
+-
+ type Shot={
+- /** Where the camera stops: scene and screens past its top; 'read' puts the card in the middle of the screen. */
+- to:[scene:string,past:number|'read'];
+- /** Seconds of the way there and seconds to stay (at least: then the cut waits for its beat). */
+- move:number;stay:number;
+- curve?:'in'|'line';
+- /** The beat falls `after` seconds after the camera has passed this place; otherwise it is the moment of arrival. */
+- hit?:[scene:string,past:number,after:number];
+- /** The camera creeps on while it stays, screens. `half`: half a bar is a good enough beat for this cut. */
+- creep?:number;half?:boolean;
+- /** [move, stay] when there is no moving film, only stills. */
+- still?:[number,number];
++ to:[scene:string,past:number|'read'|'end'];move:number;curve?:'in'|'line'|'out';
++ /** The event of this shot happens `after` seconds after the camera has passed `past`; `at` is its second in the song. */
++ hit?:[scene:string,past:number,after:number];at:number;
++ creep?:number;
+ };
+-/** The director's cut: change the pace here. The numbers of `hit` follow the moments of the scenes in stage.ts. */
+-const SHOTS:Shot[]=[
+- {to:['hero',0],move:0,stay:5.15},
+- // The names scatter exactly when the stone lights up on the bride's finger (film.ts, STONE).
+- {to:['hero',.62],move:2.1,stay:0,curve:'in'},
+- {to:['letter',-.82],move:4.3,stay:0,curve:'line',still:[2.2,0]},
+- {to:['letter','read'],move:4.3,stay:5,hit:['letter',-.04,.05]},
+- {to:['date',.06],move:2,stay:3.1,hit:['date',-.4,2.55],creep:.08,half:true},
+- {to:['count',.08],move:1.9,stay:2.5,hit:['count',-.12,.05],creep:.06,half:true},
+- {to:['program',.04],move:1.8,stay:4.2,hit:['program',-.42,.75],creep:.16,half:true},
+- {to:['venue',.04],move:2,stay:3.5,hit:['venue',-.3,2.15],creep:.04},
+- {to:['venue',.52],move:1.5,stay:2.5,creep:.02,half:true},
+- {to:['dress',.04],move:2.1,stay:3,hit:['dress',-.26,.7],creep:.05,half:true},
+- {to:['vow',-.12],move:2.2,stay:6.4,hit:['dress',.42,.15],creep:.22,still:[2.2,1.6]},
+- {to:['rsvp','read'],move:2.3,stay:2.3,hit:['rsvp',-.5,.05]},
+- {to:['finale',.15],move:4.2,stay:8.5,hit:['finale',.1,.07]},
++// The song: a loop of 25.288 s, strong beats at 2.1 + n * 2.409.
++export const SHOTS:Shot[]=[
++ {to:['hero',0],move:0,at:0},
++ {to:['hero',.62],move:2.1,at:11.617,curve:'in'},
++ {to:['letter',-.82],move:4.3,at:15.92,curve:'line'},
++ {to:['letter','read'],move:4.3,hit:['letter',-.04,.05],at:18.963},
++ {to:['date',.06],move:2,hit:['date',-.4,2.55],at:28.593,creep:.08},
++ {to:['count',.08],move:1.9,hit:['count',-.12,.05],at:32.206,creep:.06},
++ {to:['program',.04],move:1.8,hit:['program',-.42,.75],at:37.024,creep:.16},
++ {to:['venue',.04],move:2,hit:['venue',-.3,2.15],at:44.251,creep:.04},
++ {to:['venue',.52],move:1.5,at:48.45,creep:.02},
++ {to:['dress',.04],move:2.1,hit:['dress',-.26,.7],at:52.676,creep:.05},
++ {to:['vow',-.12],move:2.2,hit:['dress',.42,.15],at:57.494,creep:.22},
++ {to:['rsvp','read'],move:2.3,hit:['rsvp',-.5,.05],at:67.13},
++ {to:['rsvp','end'],move:1.35,at:71.3},
++ {to:['finale',.15],move:2.5,hit:['finale',.1,.07],at:77.964},
+ ];
+ const clamp=(v:number,a=0,b=1)=>Math.max(a,Math.min(b,v));
+-const curve=(q:Shot,k:number)=>q.curve==='in'?k*k:q.curve==='line'?k:k*k*(3-2*k);
+-
++const curve=(q:Shot,k:number)=>q.curve==='in'?k*k:q.curve==='line'?k:q.curve==='out'?1-(1-k)*(1-k):k*k*(3-2*k);
+ export type Cinema={pause():void;resume():void;stop():void};
+-export type CinemaOptions={
+- beat:Beat|null;audio():HTMLAudioElement|null;
+- /** Puts every scene back to its first second; called behind the closed bars. */
+- rewind():void;
+- /** Is the couple's film moving, or are there only stills? */
+- film():boolean;
+- /** Seconds the guest needs for the letter. */
+- reading:number;
+- /** The golden line that shows how much is left. */
+- line():HTMLElement|null;
+- state(s:'play'|'pause'|'end'):void;
+-};
+-
++export type CinemaOptions={beat:Beat|null;/** Called every frame with the second of the song. */ tick(t:number):void};
+ export function runCinema(shell:HTMLElement,o:CinemaOptions):Cinema{
+- let raf=0,last=0,H=1,most=0,off=false,want=0,alien=0,song=-.45;
+- // Where the film stands: shot, on the way or staying, its seconds, the place it left from, the second of the next cut.
+- let i=0,moving=false,s=0,from=0,cut=-1,prologue=1;
++ let raf=0,H=1,most=0,i=0,from=0,start=0,moving=false,arrived=song();
+  const tops=new Map<string,number>(),cards=new Map<string,[number,number]>();
+  function measure(){
+   H=shell.querySelector<HTMLElement>('[data-scene="hero"]>.pin')?.offsetHeight||innerHeight;most=document.documentElement.scrollHeight-innerHeight;
+   shell.querySelectorAll<HTMLElement>('[data-scene]').forEach(e=>tops.set(e.dataset.scene!,e.getBoundingClientRect().top+scrollY));
+-  // A card taller than the picture between the bars is read from its first line to the last one. The letter is
+-  // read when the envelope has gone down far enough to uncover the signature.
+   for(const k of ['letter','rsvp']){const c=shell.querySelector<HTMLElement>('#'+k),t=tops.get(k)||0,top=t+(c?.offsetTop||0),h=c?.offsetHeight||0,mid=k==='letter'?Math.max(t+H*.5,top+h/2-H/2):top+h/2-H/2;cards.set(k,h>H*.8?[top-H*.1,Math.max(top-H*.1,top+h-H*.9)]:[mid,mid])}
+  }
+  const spot=(k:string,u:number)=>Math.min(most,(tops.get(k)||0)+u*H);
+- const place=({to:[k,u]}:Shot)=>u==='read'?cards.get(k)![0]:spot(k,u);
+- const rest=(q:Shot)=>q.to[1]==='read'?cards.get(q.to[0])![1]:Math.min(most,place(q)+(q.creep||0)*H);
+- const time=(q:Shot):[number,number]=>q.still&&!o.film()?q.still:[q.move,q.to[0]==='letter'&&q.to[1]==='read'?Math.max(q.stay,o.reading):q.stay];
+- /** Seconds from the start of a move to the moment that belongs on the beat. */
+- function lead(q:Shot){
+-  const move=time(q)[0];if(!q.hit)return move;
+-  const to=place(q),k=clamp((spot(q.hit[0],q.hit[1])-scrollY)/Math.max(1,to-scrollY));let a=0,b=1;
+-  for(let n=0;n<14;n++){const m=(a+b)/2;if(curve(q,m)<k)a=m;else b=m}
+-  return move*b+q.hit[2];
++ const place=({to:[k,u]}:Shot)=>u==='read'?cards.get(k)![0]:u==='end'?cards.get(k)![1]:spot(k,u);
++ const rest=(q:Shot)=>q.to[1]==='read'||q.to[1]==='end'?cards.get(q.to[0])![q.to[0]==='rsvp'&&q.to[1]==='read'?0:1]:Math.min(most,place(q)+(q.creep||0)*H);
++ /** Seconds from the start of a move to its event. */
++ function lead(q:Shot,y:number){
++  if(!q.hit)return q.move;const to=place(q),k=clamp((spot(q.hit[0],q.hit[1])-y)/Math.max(1,to-y));let a=0,b=1;
++  for(let n=0;n<18;n++){const m=(a+b)/2;if(curve(q,m)<k)a=m;else b=m}return q.move*b+q.hit[2];
+  }
+- /** The music is the clock; without it the film counts the same bars in silence. */
+- function wait(least:number,step=1){const d=o.audio()?.duration;return untilBeat(o.beat,Math.max(0,song),d&&Number.isFinite(d)&&d>1?d:1e6,least,step)}
+- const go=(y:number)=>{want=y;window.scrollTo({top:y,behavior:'instant'})};
+- function step(now:number){
+-  raf=requestAnimationFrame(step);const dt=Math.min(.5,(now-last)/1000),a=o.audio();last=now;s+=dt;
+-  if(a&&!a.paused&&a.readyState>2&&(prologue!==1||a.currentTime<1.2))song=a.currentTime;else{song+=dt;if(a&&a.duration>1&&song>a.duration)song-=a.duration}
+-  if(prologue){
+-   // Lights out; in the dark the page goes back to its first second and dust writes the names; the first strong beat opens the picture.
+-   if(prologue===1){reel.shut=1-(1-clamp(s/.62))**2;if(s>.72){prologue=2;s=0;cut=wait(1.5)-1.4}}
+-   else if(prologue===2){if(s>=cut){go(0);o.rewind();delete shell.dataset.reel;measure();prologue=3;s=0;cut=wait(1.2)}}
+-   else if(s>=cut){const k=clamp((s-cut)/1.05);reel.shut=1-k*(2-k);if(k>=1){prologue=0;s-=cut;cut=-1}}
+-   return;
+-  }
+-  // Somebody else moves the page (a scroll bar, the browser itself): the guest leads now.
+-  if(Math.abs(scrollY-want)>Math.max(24,H*.05)){if(++alien>2){pause();return}}else alien=0;
+-  const q=SHOTS[i],[move,stay]=time(q);
+-  if(moving){
+-   const k=clamp(s/move),to=place(q);go(from+(to-from)*curve(q,k));
+-   if(k>=1){moving=false;s=0;from=to;cut=-1}
+-  }else{
+-   const end=rest(q),next=SHOTS[i+1];if(end>from)go(from+(end-from)*clamp(s/Math.max(1,stay*1.3)));
+-   if(s>=stay){
+-    if(!next){finish();return}
+-    // Everything has been said: the cut waits for its beat.
+-    if(cut<0){const l=lead(next);cut=next.curve?s:s+wait(l,next.half?.5:1)-l}
+-    if(s>=cut){i++;moving=true;s=0;from=scrollY}
++ const go=(y:number)=>window.scrollTo({top:y,behavior:'instant'});
++ function step(){
++  raf=requestAnimationFrame(step);const t=song();measure();
++  const q=SHOTS[i],next=SHOTS[i+1];
++  if(moving){const k=clamp((t-start)/q.move),to=place(q);go(from+(to-from)*curve(q,k));if(k>=1){moving=false;arrived=t;from=to}}
++  if(!moving){
++   const end=rest(q);
++   if(!next){if(end>from)go(from+(end-from)*clamp((t-arrived)/6));}
++   else{
++    // The camera creeps until the next cut; the cut is counted back from its event.
++    const cut=next.at-lead(next,scrollY),k=clamp((t-arrived)/Math.max(.5,(cut-arrived)*1.25));if(end>from)go(from+(end-from)*k);
++    if(t>=cut){i++;moving=true;start=cut;from=scrollY;(window as unknown as {__cuts:unknown[]}).__cuts?.push([+t.toFixed(3),next.to.join(':'),+scrollY.toFixed(1)])}
+    }
+   }
+-  const el=o.line();if(!el)return;
+-  let all=0,done=0;SHOTS.forEach((x,n)=>{const [m,r]=time(x);all+=m+r;done+=n<i?m+r:n>i?0:moving?Math.min(m,s):m+Math.min(r,s)});el.style.transform=`scaleX(${(done/all).toFixed(4)})`;
+- }
+- const start=()=>{cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(step)};
+- // The screen must not go dark in the middle of the film.
+- type Lock={release():Promise<void>};let lock:Promise<Lock|null>|null=null;
+- const sleepless=(on:boolean)=>{
+-  if(!on){void lock?.then(l=>l?.release()).catch(()=>{});lock=null;return}
+-  try{lock??=(navigator as Navigator&{wakeLock?:{request(type:'screen'):Promise<Lock>}}).wakeLock?.request('screen').catch(()=>null)??null}catch{}
+- };
+- const halt=()=>{reel.on=false;cancelAnimationFrame(raf);sleepless(false)};
+- // During the prologue there is nothing on the screen yet to stop at.
+- function pause(){if(off||!reel.on||prologue)return;halt();o.state('pause')}
+- function resume(){
+-  if(off||reel.on)return;measure();alien=0;cut=-1;const y=scrollY;
+-  if(Math.abs(y-want)>H*.1){
+-   // The guest has moved the page: the film goes on from the scene that is on the screen now.
+-   i=0;while(i<SHOTS.length-1&&place(SHOTS[i+1])<=y+H*.12)i++;moving=false;from=y;s=Math.max(0,time(SHOTS[i])[1]-1.6);
+-  }else if(moving){const q=SHOTS[i],k=curve(q,clamp(s/time(q)[0]));from=k<.98?(y-place(q)*k)/(1-k):y}
+-  want=y;delete shell.dataset.reel;reel.on=true;sleepless(true);o.state('play');start();
++  o.tick(t);
+  }
+- function finish(){halt();off=true;clean();o.state('end')}
+- // A touch belongs to the guest: the page stops under the finger, buttons on the cards work as always.
+- const own=(e:Event)=>!!(e.target as Element|null)?.closest?.('[data-reel-key]');
+- const touch=(e:Event)=>{if(!own(e))pause()};
+- const key=(e:KeyboardEvent)=>{if(!reel.on||own(e)||['Tab','Shift','Control','Alt','Meta'].includes(e.key))return;if([' ','Enter','Escape'].includes(e.key))e.preventDefault();pause()};
+- // Whoever reads on by hand does not need the big button any more; the small one in the header stays.
+- const moved=()=>{if(!reel.on&&!off){if(Math.abs(scrollY-want)>H*.6)shell.dataset.reel='away';else delete shell.dataset.reel}};
+- const seen=()=>{if(document.hidden){cancelAnimationFrame(raf);lock=null}else if(reel.on){sleepless(true);start()}};
+- const size=()=>{const k=SHOTS[i].to[0],was=tops.get(k)||0;measure();from+=(tops.get(k)||0)-was;if(reel.on)want=scrollY};
+- const ways=['touchstart','pointerdown','wheel'] as const;
+- ways.forEach(t=>window.addEventListener(t,touch,{passive:true}));window.addEventListener('keydown',key);window.addEventListener('scroll',moved,{passive:true});window.addEventListener('resize',size);document.addEventListener('visibilitychange',seen);
+- function clean(){ways.forEach(t=>window.removeEventListener(t,touch));window.removeEventListener('keydown',key);window.removeEventListener('scroll',moved);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',seen);delete shell.dataset.reel}
+- measure();shell.dataset.reel='dark';reel.on=true;reel.shut=0;reel.pulse=o.beat?o.beat.bar/4:0;sleepless(true);o.state('play');start();
+- return{pause,resume,stop(){if(off)return;halt();off=true;reel.shut=0;clean()}};
++ measure();reel.on=true;reel.shut=0;reel.pulse=o.beat?o.beat.bar/4:0;raf=requestAnimationFrame(step);
++ return{pause(){},resume(){},stop(){cancelAnimationFrame(raf);reel.on=false}};
+ }
++export function untilBeat(){return 0}
+
+--- a/app/film.ts	2026-12-23 12:21:03.291174953 +0000
++++ b/app/film.ts	2026-12-23 16:08:34.968525321 +0000
+@@ -1,5 +1,6 @@
+ import {clamp} from './stage';
+ import {reel} from './cinema';
++import {STORY_FROM} from './score';
+ /**
+  * Projectionist of the scroll film. Behind the cards the film simply runs, as in a cinema. In the two
+  * full-frame scenes (the flight through the emerald, the exchange of rings) the finger leads it, and when
+@@ -11,7 +12,7 @@
+ const STONE=7.083,HANDS=12.58,RINGS=30.04,WALK=42.42;
+ /** [scene, screens past its top, second of the film, does the finger lead from here on] */
+ const PATH:[string,number,number,boolean][]=[
+- ['hero',0,0,true],['hero',.4,STONE,true],['letter',-.68,HANDS,false],['date',-.35,17.9,false],['count',-.2,21.9,false],['program',-.3,25.9,false],
++ ['hero',0,STORY_FROM,true],['hero',.4,STONE,true],['letter',-.68,HANDS,false],['date',-.35,17.9,false],['count',-.2,21.9,false],['program',-.3,25.9,false],
+  ['dress',.42,RINGS-.12,true],['rsvp',-.3,WALK,false],['finale',.15,51.9,false],
+ ];
+ /** While nobody leads: a part of the film, where it ends and where it goes on from. */
+@@ -88,7 +89,7 @@
+ }
+ /** Living film grain: one small drawing that jumps about (stage.css), so it costs the phone next to nothing. */
+ export function grain(c:HTMLCanvasElement){
+- const W=c.width=Math.min(560,c.clientWidth||454),H=c.height=Math.min(1100,c.clientHeight||908),g=c.getContext('2d');if(!g)return;
++ const W=c.width=1240,H=c.height=2080,g=c.getContext('2d');if(!g)return;
+  const d=g.createImageData(W,H),p=new Uint32Array(d.data.buffer);
+  for(let i=0;i<p.length;i++){const n=(Math.random()+Math.random()+Math.random())/1.5-1;p[i]=n>0?n*190<<24|0xf0faff:-n*255<<24}
+  g.putImageData(d,0,0);
+
+--- a/app/fx.ts	2026-12-23 10:45:46.858273200 +0000
++++ b/app/fx.ts	2026-12-23 13:00:12.525786920 +0000
+@@ -24,7 +24,7 @@
+   const e=ghost.getContext('2d')!,c=e.createRadialGradient(32,32,0,32,32,32);c.addColorStop(0,'#7fe0ab26');c.addColorStop(.72,'#9fe8b84a');c.addColorStop(.9,'#ffd48a66');c.addColorStop(1,'#ffd48a00');e.fillStyle=c;e.fillRect(0,0,64,64)}
+  const flares:{x:number;y:number;size:number;go:number;age:number}[]=[];
+  const rich=tier==='ultra'?1:tier==='medium'?.6:.3;
+- let limit=Math.round(9*rich)+3,dustLimit=Math.round(30*rich)+6,dpr=Math.min(devicePixelRatio||1,tier==='ultra'?2:tier==='medium'?1.5:1);
++ let limit=Math.round(9*rich)+3,dustLimit=Math.round(30*rich)+6,dpr=Math.min(devicePixelRatio||1,tier==='ultra'?2.5:tier==='medium'?1.5:1);
+  let w=1,h=1,raf=0,last=0,slow=0,gust=0,petalsOn=false,lampsOn=false,dustOn=false,blank=true;
+  let petals:Bit[]=[],dust:Bit[]=[],shots:Bit[]=[];
+  let lamps:{x:number;y:number;s:number;p:number}[]=[],ring={form:0,cx:0,cy:0,r:0,alpha:0};
+@@ -37,7 +37,7 @@
+   b.a+=b.va*dt;b.f+=b.vf*dt;blank=false;
+   if(b.gold){ctx!.globalAlpha=alpha*clamp(b.life*2)*(.45+.55*Math.sin(now*.003+b.k*9+b.s));if(ctx!.globalAlpha>.01)ctx!.drawImage(glow,b.x-b.s,b.y-b.s,b.s*2,b.s*2);return}
+   if(!sheet.complete||!sheet.naturalWidth)return;
+-  ctx!.save();ctx!.translate(b.x,b.y);ctx!.rotate(b.a);ctx!.scale(1,.25+.75*Math.abs(Math.cos(b.f)));ctx!.globalAlpha=alpha*clamp(b.life*2);ctx!.drawImage(sheet,b.k*128,0,128,128,-b.s,-b.s,b.s*2,b.s*2);ctx!.restore();
++  ctx!.save();ctx!.translate(b.x,b.y);ctx!.rotate(b.a);ctx!.scale(1,.25+.75*Math.abs(Math.cos(b.f)));ctx!.globalAlpha=alpha*clamp(b.life*2);ctx!.drawImage(sheet,b.k*256,0,256,256,-b.s,-b.s,b.s*2,b.s*2);ctx!.restore();
+  }
+  function frame(now:number){
+   raf=requestAnimationFrame(frame);const dt=Math.min(50,now-last||16)/16.67;last=now;gust*=.93**dt;
+
+--- a/app/invitation-api.ts	2026-12-22 20:12:38.784236475 +0000
++++ b/app/invitation-api.ts	2026-12-23 12:58:30.623827062 +0000
+@@ -1,29 +1,7 @@
+-import {invitationAdmin,invitationSiteId} from './personal';
+-const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
++// The reel is filmed without any network: nothing is sent anywhere.
+ type Reply={attend:'yes'|'no';people:number;note?:string};
+-let visitId:string|undefined;
+-export function settingsUrl(){return invitationAdmin+'?site='+encodeURIComponent(invitationSiteId)}
+-function checkedUrl(){
+- if(invitationSiteId==='s3'&&location.origin!=='https://sakinah-s3.vercel.app'&&!['localhost','127.0.0.1'].includes(location.hostname))throw Error('Wrong template origin');
+- return settingsUrl();
+-}
+-export function readInvitationId(){const id=new URLSearchParams(location.search).get('invitation');return id&&uuid.test(id)?id:null}
+-function invitation(){const id=readInvitationId();if(!id&&new URLSearchParams(location.search).has('invitation'))throw Error('Invalid invitation');return id}
+-export async function readPersonalInvitation(signal?:AbortSignal):Promise<{name:string;reply:Reply|null}|null>{
+- const id=invitation();if(!id)return null;
+- const response=await fetch(checkedUrl()+'&invitation='+encodeURIComponent(id),{signal,cache:'no-store',referrerPolicy:'no-referrer'});
+- if(!response.ok)throw Error('Failed to load personal invitation');
+- return response.json();
+-}
+-function post(body:object){return fetch(checkedUrl(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),referrerPolicy:'no-referrer'})}
+-export function trackInvitation(event:'view'|'open'){
+- try{visitId??=crypto.randomUUID();void post({event,visitId,invitation:invitation()}).catch(()=>{});}catch{}
+-}
+-export async function sendReply(reply:Reply&{name:string},edit:boolean,publicId:string|null){
+- const id=invitation();visitId??=crypto.randomUUID();
+- const publicUuid=publicId&&uuid.test(publicId)?publicId:visitId;
+- const response=await post({event:'reply',invitation:id,attend:reply.attend,people:reply.attend==='yes'?reply.people:null,note:reply.note?.trim()||'',...(id?{edit}:{name:reply.name.trim(),visitId:publicUuid})});
+- if(id&&response.status===409){const existing=await readPersonalInvitation();if(existing?.reply)return {reply:existing.reply,uuid:null};}
+- if(response.status!==204)throw Error('Reply not saved');
+- return {reply,uuid:id?null:publicUuid};
+-}
++export function settingsUrl(){return '/none.json'}
++export function readInvitationId():string|null{return null}
++export async function readPersonalInvitation(_?:AbortSignal):Promise<{name:string;reply:Reply|null}|null>{return null}
++export function trackInvitation(_:'view'|'open'){}
++export async function sendReply(reply:Reply&{name:string},_:boolean,__:string|null){return {reply,uuid:null as string|null}}
+
+--- a/app/opening.ts	2026-12-22 21:20:45.771075117 +0000
++++ b/app/opening.ts	2026-12-23 13:00:12.515878167 +0000
+@@ -1,5 +1,6 @@
+ import type {Fx} from './fx';
+ import {clamp,span} from './stage';
++import {OPENING} from './score';
+ /**
+  * Without the film (weak connection, blocked autoplay, a stall) the same scene runs on its own clock over
+  * the cover picture, so nobody waits for the network. Light, doves, petals and rings over the opening film. Everything follows the film's own clock, so a slow
+@@ -26,7 +27,7 @@
+  layer.classList.add('on');
+  function frame(now:number){
+   if(over)return;raf=requestAnimationFrame(frame);const dt=Math.min(60,Math.max(0,now-last))/1000;last=now;
+-  const pace=t<1.7?1.15:t<4.9?(lite?1.5:1.9):1.25;
++  const pace=t<1.7?OPENING.pace[0]:t<5.9?OPENING.pace[1]:OPENING.pace[2];
+   if(!own){if(film.currentTime>t+.001){t=film.currentTime;idle=0}else if((idle+=dt)>(t?.45:.8)){own=true;film.pause()}}
+   if(own)t+=dt*pace;
+   while(step<beats.length&&t>=beats[step][0])beats[step++][1]();
+
+--- a/app/page.tsx	2026-12-23 12:21:03.292033333 +0000
++++ b/app/page.tsx	2026-12-23 16:03:27.800562830 +0000
+@@ -1,5 +1,5 @@
+ 'use client';
+-import {memo,useEffect,useMemo,useRef,useState,type CSSProperties,type FormEvent,type ReactNode} from 'react';
++import {memo,useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type FormEvent,type ReactNode} from 'react';
+ import {dict,langs,labels,wedding,type Lang} from './config';
+ import {weddingDates} from './dates';
+ import {DemoActions} from './demo-actions';
+@@ -11,6 +11,8 @@
+ import {grain,runFilm,type Still} from './film';
+ import {reel,runCinema,type Beat,type Cinema} from './cinema';
+ import {createStardust,type Stardust} from './stardust';
++import {asAudio,asVideo,song} from './reelmedia';
++import {EVENTS,OPENING,STORY_FROM} from './score';
+ import {readPersonal,readPublishedText,invitationAdmin,invitationSiteId,type Localized} from './personal';
+ type Reply={name:string;attend:'yes'|'no';people:number;note:string};
+ import {readPersonalInvitation,trackInvitation,sendReply,readInvitationId,settingsUrl} from './invitation-api';
+@@ -26,7 +28,7 @@
+ function Digits({value}:{value:number}){return <strong className="digit-group" aria-label={String(value)}>{String(value).padStart(2,'0').split('').map((n,i)=><span key={i} className="digit"><b key={n}>{n}</b></span>)}</strong>}
+ const Countdown=memo(function Countdown({target,labels}:{target:number;labels:string[]}){
+  const [now,setNow]=useState(0);
+- useEffect(()=>{setNow(Date.now());const tick=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(tick)},[]);
++ useEffect(()=>{let raf=0;const tick=()=>{raf=requestAnimationFrame(tick);setNow(Math.floor(Date.now()/1000)*1000)};tick();return()=>cancelAnimationFrame(raf)},[]);
+  const remaining=Math.max(0,Math.ceil((target-(now||target))/1000)),units=[Math.floor(remaining/86400),Math.floor(remaining/3600)%24,Math.floor(remaining/60)%60,remaining%60];
+  return <div className="count-grid">{units.map((v,i)=><div key={i}><Digits value={v}/><span>{labels[i]}</span></div>)}</div>
+ });
+@@ -56,6 +58,8 @@
+  // "Watch as a film"; `take` counts the restarts: every scene is set up anew.
+  const [show,setShow]=useState<'off'|'play'|'pause'|'end'>('off'),[take,setTake]=useState(0),cinema=useRef<Cinema|null>(null),line=useRef<HTMLElement>(null),silent=useRef(false);
+  tierRef.current=tier;
++ const setOpening=useCallback((el:HTMLCanvasElement|null)=>{opening.current=el?asVideo(el,{seconds:7.075,start:0,path:t=>'/reel/o120/'+String(Math.round(t*120)).padStart(4,'0')+'.jpg'}):null},[]);
++ const setStory=useCallback((el:HTMLCanvasElement|null)=>{story.current=el?asVideo(el,{seconds:51.96,start:STORY_FROM,lock:true,path:()=>'/reel/cut/'+String(Math.floor(song()*30+1e-4)).padStart(4,'0')+'.jpg'}):null},[]);
+  const d=useMemo(()=>dict(lang),[lang]),[groom,bride]=wedding.names[lang];
+  useEffect(()=>{
+   const p=new URLSearchParams(location.search),l=p.get('lang')||read('s3.lang');
+@@ -97,6 +101,7 @@
+  },[tierKnown,stage,tier]);
+  // Download the scroll film into memory during the opening so seeking is instant after reveal.
+  function prefetchStory(){
++  if(Math.abs(1)>0)return;
+   if(storyBlob.current.ctrl||reducedMotion()||lean()||prefersNativeVideo())return;
+   const ctrl=new AbortController(),own=storyBlob.current={ctrl} as typeof storyBlob.current;
+   fetch(media+'film-'+tierRef.current+'.mp4',{signal:ctrl.signal}).then(r=>{if(!r.ok)throw Error('story');return r.blob()}).then(b=>{
+@@ -111,12 +116,13 @@
+  function toggleSound(){silent.current=wanted.current;if(wanted.current){wanted.current=false;setSound(false);fadeTo(0,()=>{if(!wanted.current)audio.current?.pause()})}else playSound()}
+  useEffect(()=>{const pause=()=>{cancelAnimationFrame(fade.current);audio.current?.pause();setSound(false)};const visibility=()=>{if(document.hidden)pause();else if(wanted.current)playSound()};document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',pause);return()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',pause);cancelAnimationFrame(fade.current)}},[]);
+  // A film that is still on its way is not requested a second time: the titles run over its still picture meanwhile.
+- function showStory(){const s=storyBlob.current,url=media+'film-'+tierRef.current+'.mp4';if(lean())return;if(s.url||!s.ctrl)setStorySrc(s.url||url);else s.late=setTimeout(()=>{s.ctrl?.abort();setStorySrc(url)},6000)}
++ function showStory(){if(Math.abs(1)>0){setStorySrc('reel');return}const s=storyBlob.current,url=media+'film-'+tierRef.current+'.mp4';if(lean())return;if(s.url||!s.ctrl)setStorySrc(s.url||url);else s.late=setTimeout(()=>{s.ctrl?.abort();setStorySrc(url)},6000)}
+  function reveal(){if(phase.current!=='opening')return;phase.current='open';if(timer.current)clearTimeout(timer.current);if(watchdog.current)clearTimeout(watchdog.current);opening.current?.pause();prefetchStory();showStory();setStage('open');window.scrollTo(0,0)}
++ const startRef=useRef(()=>{});startRef.current=start;
+  function start(){if(phase.current!=='cover')return;phase.current='opening';trackInvitation('open');setStage('opening');setMenu(null);playSound();if(shell.current&&!reducedMotion()){const w=shell.current.clientWidth;fx.current?.sparks(w/2,innerHeight/2,90,8);navigator.vibrate?.(18)}const v=opening.current,staged=!!fx.current&&!!portal.current;if(reducedMotion()||!v||(lean()&&!staged)){reveal();return}watchdog.current=setTimeout(reveal,14000);if(lean())return;const url=media+'opening-'+refineTier()+'.mp4';if(v.getAttribute('src')!==url)v.src=url;v.preload='auto';v.muted=true;v.play().catch(()=>{if(!staged)reveal()});if(!staged)timer.current=setTimeout(()=>{if(v.currentTime<.05)reveal()},2500);}
+  useEffect(()=>{if(tierKnown&&look!=='lite'&&stage!=='cover'&&grainFrame.current)grain(grainFrame.current)},[tierKnown,look,stage]);
+  // The film runs by itself behind the cards; the finger leads it where it has the screen to itself.
+- useEffect(()=>{if(stage!=='open'||!shell.current||flat)return;return runFilm(shell.current,story.current,holdFrame.current,tier==='lite',setPoster,()=>{setReady(false);setStorySrc('')})},[stage,tier,storySrc,flat,take]);
++ useEffect(()=>{if(stage!=='open'||!shell.current||flat||Math.abs(1)>0)return;return runFilm(shell.current,story.current,holdFrame.current,tier==='lite',setPoster,()=>{setReady(false);setStorySrc('')})},[stage,tier,storySrc,flat,take]);
+  // Decoration layer: petals and gold dust above every stage, scroll scenes after the reveal.
+  useEffect(()=>{setFlat(reducedMotion())},[]);
+  useEffect(()=>{if(!tierKnown||!dustCanvas.current)return;const f=createFx(dustCanvas.current,look,reducedMotion());fx.current=f;f.ambient(phase.current==='open',true);return()=>{f.destroy();fx.current=null}},[tierKnown,look]);
+@@ -133,17 +139,20 @@
+   return()=>{window.removeEventListener('pointerdown',touch);stop()}
+  },[stage,look,tierKnown,take]);
+  useEffect(()=>()=>cinema.current?.stop(),[]);
+- /** The invitation turns its own pages from the titles to the fireworks, together with the song. */
+- function watch(){
+-  const el=shell.current,a=audio.current;if(phase.current!=='open'||flat||!el||show==='play')return;
+-  cinema.current?.stop();setMenu(null);(document.activeElement as HTMLElement|null)?.blur?.();
+-  // This press lets the video run even on an iPhone that saves its battery.
+-  void story.current?.play()?.catch(()=>{});
+-  // The song starts from its beginning, unless the guest has switched it off.
+-  if(a&&!silent.current){const again=()=>{try{a.currentTime=0}catch{}playSound()};if(a.paused)again();else fadeTo(0,again)}
+-  cinema.current=runCinema(el,{beat:wedding.music as Beat|null,audio:()=>audio.current,rewind:()=>setTake(n=>n+1),film:()=>(story.current?.readyState||0)>2,reading:Math.max(4.5,Math.min(16,letter.length/18-1.2)),line:()=>line.current,state:setShow});
+- }
+- function leaveFilm(){cinema.current?.stop();setShow('off')}
++ // The reel: the press on the seal, the camera from the first title on, the guest's answer. All by the clock of the song.
++ useEffect(()=>{if(stage!=='open'||!shell.current)return;cinema.current=runCinema(shell.current,{beat:wedding.music as Beat|null,tick:()=>{}})},[stage]);
++ useEffect(()=>{
++  if(!tierKnown||!audio.current)return;asAudio(audio.current,25.288);let raf=0,i=0;
++  const q=<T extends Element>(s:string)=>document.querySelector<T>(s),acts:Record<string,(v:string)=>void>={
++   press:()=>q<HTMLElement>('.seal')?.classList.add('pressed'),open:()=>startRef.current(),
++   name:v=>{const e=q<HTMLInputElement>('#rsvp input[autocomplete=name]');if(!e)return;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}))},
++   yes:()=>q<HTMLInputElement>('#rsvp input[type=radio]')?.click(),touch:()=>q<HTMLElement>('#rsvp .solid')?.classList.add('pressed'),send:()=>q<HTMLFormElement>('#rsvp form')?.requestSubmit(),
++  };
++  const f=()=>{raf=requestAnimationFrame(f);const t=song();while(i<EVENTS.length&&t>=EVENTS[i][0]){const [,k,v]=EVENTS[i++];acts[k](typeof v==='object'?v[lang]:v||'')}};
++  raf=requestAnimationFrame(f);return()=>cancelAnimationFrame(raf)
++ },[tierKnown,lang]);
++ function watch(){}
++ function leaveFilm(){}
+  // Pictures of later scenes: after the film has had its share of the connection, one by one,
+  // only between swipes and without decoding: decoding them during the first swipe drops frames.
+  useEffect(()=>{if(stage!=='open'||saveData())return;let off=false,moved=0;const move=()=>{moved=performance.now()};addEventListener('scroll',move,{passive:true});const base='/media/scene/'+(tier==='lite'?'s/':'');const t=setTimeout(async()=>{for(const n of ['garland','wreath','icons','map','hall']){if(off)return;while(!off&&!reel.on&&performance.now()-moved<900)await new Promise(r=>setTimeout(r,200));await new Promise(r=>{const i=new Image();i.onload=i.onerror=r;i.src=base+n+'.webp'})}
+@@ -195,11 +204,11 @@
+  <DemoActions lang={lang}/>
+  {menu&&<div className="shade" onClick={()=>setMenu(null)} onKeyDown={e=>{if(e.key==='Escape')setMenu(null)}}><aside className="menu choice-menu" role="dialog" aria-modal="true" aria-label={d.language} onClick={e=>e.stopPropagation()}><button className="close" aria-label={d.close} onClick={()=>setMenu(null)}>×</button><h2>{d.language}</h2><div className="languages">{languageOrder.map(l=><button key={l} aria-pressed={lang===l} onClick={()=>changeLang(l)}>{labels[langs.indexOf(l)]}<span>{lang===l?'✓':''}</span></button>)}</div></aside></div>}
+  {stage!=='open'?<section className={'cover '+(stage==='opening'?'playing':'')}>
+- <div className="cover-image"/><video ref={opening} className="opening" playsInline muted preload="none" poster={media+'cover.webp'} onEnded={reveal} onError={()=>phase.current==='opening'&&!portal.current?.classList.contains('on')&&reveal()} onWaiting={()=>{if(phase.current==='opening'&&opening.current&&opening.current.currentTime>.05){if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(reveal,3500)}}} onPlaying={()=>{if(timer.current)clearTimeout(timer.current);if(phase.current==='opening')prefetchStory()}}/>
++ <div className="cover-image"/><canvas ref={setOpening} className="opening"/>
+  {stage==='cover'?<><div className={'cover-text '+(greet.length>52?'long-greet':'')}><h1>{greet}</h1><p>{d.invite}</p><div className="cover-couple">{groom} <i>&</i> {bride}</div></div><button aria-label={d.open} className="seal" onClick={start}><span className="seal-caption">{d.open}</span></button></>:<button className="skip" onClick={reveal}>{d.skip} →</button>}
+  </section>:<div className="invitation">
+  <section className="film" ref={film}>
+- <div className="film-bg"><div className="film-poster" style={{backgroundImage:'url('+media+'still-'+poster+'.webp)'}}/>{!reducedMotion()&&storySrc&&<video key={tier} ref={story} muted playsInline preload="auto" src={storySrc} className={ready?'story ready':'story'} onLoadedData={()=>setReady(true)} onError={()=>{setReady(false);if(storySrc.startsWith('blob:')&&!directRetry.current){directRetry.current=true;URL.revokeObjectURL(storySrc);setStorySrc(media+'film-'+tier+'.mp4')}}}/>}<canvas ref={holdFrame} className="film-hold"/>{look!=='lite'&&<canvas ref={grainFrame} className="grain"/>}<div className="film-shade" data-m="shade"/><div className="film-leak"/><div className="film-night" data-m="night"/><i className="bar" data-m="bar"/><i className="bar" data-m="bar"/></div>
++ <div className="film-bg"><div className="film-poster" style={{backgroundImage:'url('+media+'still-'+poster+'.webp)'}}/>{!reducedMotion()&&storySrc&&<canvas ref={setStory} className="story ready"/>}<canvas ref={holdFrame} className="film-hold"/>{look!=='lite'&&<canvas ref={grainFrame} className="grain"/>}<div className="film-shade" data-m="shade"/><div className="film-leak"/><div className="film-night" data-m="night"/><i className="bar" data-m="bar"/><i className="bar" data-m="bar"/></div>
+  <div className="film-content"><Scene id="hero"><img className="corner corner-a" data-m="corner-a" src={scene+'corner.webp'} alt=""/><img className="corner corner-b" data-m="corner-b" src={scene+'corner.webp'} alt=""/><section className="hero"><div className="hero-frame"><p className="hero-greeting" data-m="hero-copy">{greet}</p><p className="eyebrow" data-m="hero-copy">{d.invite}</p><h1 aria-label={groom+' & '+bride}><Letters key={'g'+lang} text={groom}/><span className="amp" data-m="letter-of-name" aria-hidden="true"><b>&</b></span><Letters key={'b'+lang} text={bride}/></h1><p className="hero-date" data-m="hero-copy">14 — 08 — 2027</p></div><div className="hero-foot">{!flat&&<button type="button" className="play-film" data-m="hero-copy" onClick={watch}><i aria-hidden="true"/><span>{reelLabel[lang][0]}</span></button>}<a className="scroll" href="#letter" data-m="hero-copy">{d.scroll}<span>↓</span></a></div><i className="flare" aria-hidden="true"/></section></Scene>
+  <div className="scene-film scene-gem" data-scene="gem" aria-hidden="true"/>
+  <div className="scene-letter" data-scene="letter"><div className="env-pin" aria-hidden="true"><i className="env-glow" data-m="env-glow"/><div className="env" data-m="env"><img src={scene+'envelope.webp'} alt=""/><img className="env-seal" data-m="env-seal" src={scene+'cameo.webp'} alt=""/></div></div>
+
+--- a/app/reelmedia.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/app/reelmedia.ts	2026-12-23 16:03:45.544541949 +0000
+@@ -0,0 +1,33 @@
++/**
++ * Pictures and a counted clock in place of videos and sound: the reel is filmed frame by frame, and every
++ * frame must be exactly where it belongs. The camera (reel.cjs) calls `advance` and `paint` before each frame.
++ */
++type Media={advance(dt:number):void;paint(sub?:number):Promise<void>|void;after():void};
++type Studio={media:Set<Media>;song:{t:number;on:boolean}};
++const studio=()=>((window as unknown as {__studio:Studio}).__studio??={media:new Set(),song:{t:0,on:false}});
++const cache=new Map<string,Promise<ImageBitmap>>();
++export function picture(url:string){let p=cache.get(url);if(!p){p=fetch(url).then(r=>{if(!r.ok)throw Error(url);return r.blob()}).then(b=>createImageBitmap(b));cache.set(url,p);if(cache.size>9){const k=cache.keys().next().value!;const old=cache.get(k)!;cache.delete(k);void old.then(b=>b.close())}}return p}
++/** Gives a canvas the manners of a video element. `path` names the picture for a second of the film. */
++export function asVideo(el:HTMLCanvasElement,o:{seconds:number;start:number;path(t:number):string;lock?:boolean}):HTMLVideoElement{
++ const v=el as unknown as HTMLVideoElement&{__reel?:Media};if(v.__reel){studio().media.add(v.__reel);return v}
++ let t=o.start,paused=true,rate=1,shown='',seeked=false;el.width=1080;el.height=1920;const g=el.getContext('2d')!;
++ const m:Media={
++  advance(dt){if(!paused){t=Math.min(o.seconds,t+dt*rate)}},
++  async paint(sub?:number){if(sub&&o.lock||(window as unknown as {__blind?:boolean}).__blind)return;const url=o.path(t);if(url!==shown){try{const b=await picture(url);g.drawImage(b,0,0,1080,1920);shown=url}catch(e){console.warn('no picture '+url)}}},
++  after(){if(seeked){seeked=false;el.dispatchEvent(new Event('seeked'))}},
++ };
++ Object.defineProperties(v,{
++  currentTime:{get:()=>t,set:(x:number)=>{t=Math.max(0,Math.min(o.seconds,x));seeked=true}},duration:{get:()=>o.seconds},paused:{get:()=>paused},ended:{get:()=>t>=o.seconds},readyState:{get:()=>4},
++  videoWidth:{get:()=>1080},videoHeight:{get:()=>1920},seeking:{get:()=>seeked},playbackRate:{get:()=>rate,set:(x:number)=>{rate=x}},src:{value:'',writable:true},preload:{value:'',writable:true},muted:{value:true,writable:true},
++  play:{value:()=>{paused=false;return Promise.resolve()}},pause:{value:()=>{paused=true}},__reel:{value:m},
++ });
++ studio().media.add(m);return v;
++}
++export function asAudio(el:HTMLAudioElement,seconds:number){
++ const a=el as HTMLAudioElement&{__reel?:Media};if(a.__reel)return;const s=studio().song;let vol=1;
++ const m:Media={advance(dt){if(s.on)s.t+=dt},paint(){},after(){}};
++ Object.defineProperties(a,{currentTime:{get:()=>s.t%seconds,set:()=>{}},duration:{get:()=>seconds},paused:{get:()=>!s.on},readyState:{get:()=>4},volume:{get:()=>vol,set:(x:number)=>{vol=x}},play:{value:()=>{s.on=true;return Promise.resolve()}},pause:{value:()=>{}},__reel:{value:m}});
++ studio().media.add(m);
++}
++/** Seconds since the first note of the song: the only clock of the montage. */
++export const song=()=>studio().song.t;
+
+--- a/app/score.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/app/score.ts	2026-12-23 13:00:12.529919072 +0000
+@@ -0,0 +1,15 @@
++import type {Lang} from './config';
++/** The score of the reel: seconds of the song. Strong beats: 2.1 + n * 2.409 in every loop of 25.288 s. */
++const PRESS=1.0,BURST=2.1,THROUGH=4.509;
++/** The opening film: the light bursts at its second 1.25, the flight through the rings is at 5.9, it is over at 6.72. */
++const p0=1.25/(BURST-PRESS),p1=4.2/(THROUGH-PRESS-1.7/p0),p2=1.25;
++export const OPENING={pace:[p0,p1,p2]},REVEAL=THROUGH+.82/p2;
++/** The names turn to gold; the stone lights up so that its flash falls on the strongest accent (16.554). */
++export const GOLD=6.918,STONE_AT=11.617,STORY_FROM=7.083-(STONE_AT-REVEAL);
++const NAME:Record<Lang,string>={ky:'Айгүл',ru:'Айгуль',kk:'Айгүл',uz:'Oygul',tr:'Aygül',en:'Aigul'};
++const typed=[1,2,3,4,5,6].map(n=>Object.fromEntries(Object.entries(NAME).map(([l,s])=>[l,s.slice(0,n)])) as Record<Lang,string>);
++export const EVENTS:[number,string,(string|Record<Lang,string>)?][]=[
++ [PRESS-.16,'press'],[PRESS,'open'],
++ ...typed.map((v,i)=>[68.15+i*.1,'name',v] as [number,string,Record<Lang,string>]),
++ [69.539,'yes'],[71.82,'touch'],[71.948,'send'],
++];
+
+--- a/app/stage.css	2026-12-23 12:17:30.848130705 +0000
++++ b/app/stage.css	2026-12-23 16:21:37.806303226 +0000
+@@ -305,3 +305,24 @@
+ .film-line i{display:block;width:100%;height:100%;margin:0;background:linear-gradient(90deg,#b98a35,#ffe9ae);transform:scaleX(0);transform-origin:0 50%}
+ @media(max-height:700px){.hero-foot{bottom:calc(8.5svh + 7px);gap:5px}.hero-foot .scroll span{display:none}.hero-foot .scroll{min-height:24px;height:24px}.hero-foot .play-film{min-height:44px;font-size:19px}.hero-foot .play-film>i{width:34px;height:34px}}
+ @media(max-height:520px){.hero{padding-top:40px;padding-bottom:86px}.hero h1{font-size:49px;margin:10px 0 12px}.hero-greeting{margin-bottom:8px}}
++
++/* The reel: the picture alone, without a single control. */
++.top,.demo-bar,.hero-foot,.encore,.skip,.film-line,.film-more{display:none!important}
++.seal{transition:scale .16s ease-out}.seal.pressed{scale:.955}
++.rsvp .solid.pressed{scale:.97;filter:brightness(1.18)}
++canvas.opening,canvas.story{object-fit:cover}
++
++/* Important lines stand above the lowest fifth of the picture: Instagram writes the name and the caption there. */
++.pin .venue-card{margin-bottom:54px}.pin .dress-card{margin-bottom:13.5svh}
++
++/* Grain as fine as the pixels of Full HD. */
++.grain{opacity:.085}
++/* The foot of the 4 stays whole. */
++.wheel{-webkit-mask:linear-gradient(transparent,#000 7% 97%,transparent);mask:linear-gradient(transparent,#000 7% 97%,transparent)}.wheel b{position:relative;top:-.07em}
++
++/* The night of the reel is light, not fog: it multiplies the picture, so the rose, the hands and the ring stay alive in the warm dusk. */
++.film-night{background:none;mix-blend-mode:multiply}
++.film-night::before,.film-night::after{content:'';position:absolute;inset:0}
++.film-night::before{opacity:calc(1 - var(--f,0));background:radial-gradient(90% 58% at 50% 60%,#d3c7a6 0%,#6c765d 52%,#1b2a1f 100%)}
++.film-night::after{opacity:var(--f,0);background:linear-gradient(180deg,#fff 45%,#a3ad9b 57%,#929d8c 68%,#a5af9d 100%),radial-gradient(96% 64% at 63% 22%,#fffaf0 0%,#e6d3ab 20%,#a29a74 46%,#525c45 78%,#1a271e 100%);background-blend-mode:multiply}
++textarea{resize:none!important}
+
+--- a/app/stage.ts	2026-12-23 11:57:32.255843618 +0000
++++ b/app/stage.ts	2026-12-23 16:21:37.806303226 +0000
+@@ -1,6 +1,8 @@
+ import type {Fx} from './fx';
+ import type {Stardust} from './stardust';
+ import {reel} from './cinema';
++import {song} from './reelmedia';
++import {GOLD} from './score';
+ /**
+  * Scroll director. Scenes are pinned with position:sticky; this file only moves things that are
+  * already on the page (transform, opacity, clip-path), so without it the invitation is still complete.
+@@ -31,7 +33,7 @@
+  ['count',-.4,-.3,.6,1],['count',.02,.5,.87,.95],['count',.36,1.35,.7,1],
+  ['program',-.2,1.3,.2,.9],['program',.22,.84,.93,.75],['venue',-.5,1.25,.5,.9],['venue',0,.5,.2,.8],
+  ['dress',-.45,1.3,.35,1],['dress',.12,.86,.5,.75],['dress',.5,-.4,.6,1],
+- ['finale',-.62,-.4,.5,1.2],['finale',-.08,.8,.13,.85],['finale',.13,.74,.15,.8],
++ ['finale',-.2,1.5,.02,1.1],['finale',.1,1.35,.05,1],['finale',.15,.78,.14,.82],
+ ];
+ export function mountStage(shell:HTMLElement,fx:Fx,dust:Stardust|null):()=>void{
+  const $=(k:string)=>shell.querySelector<HTMLElement>(`[data-m="${k}"]`),$$=(k:string)=>[...shell.querySelectorAll<HTMLElement>(`[data-m="${k}"]`)];
+@@ -60,7 +62,7 @@
+     // Real seconds: titles last as long on a slow phone. Whoever scrolls at once does not wait for them.
+     const past=Math.min(.3,t-clock);clock=t;if(s<0||gone)return;const u=by.hero?(view.y-by.hero.top)/view.h:0;
+     s+=past*(u>.6?40:u>.03?4:1);if(!shown&&u<.03&&spot()!==place)write();dust?.gather(clamp((s-.15)/1.75));
+-    if(!shown&&(dark?reel.shut<1:s>cast)){shown=true;cast=s;shell.dataset.title='gold'}
++    if(!shown&&song()>=GOLD){shown=true;cast=s;shell.dataset.title='gold'}
+     if(shown&&s>cast+.45)dust?.blow(clamp((s-cast-.45)/1.7));if(shown&&s>cast+2.3)gone=true;
+    });
+   }
+@@ -163,7 +165,7 @@
+  {// The map tilts up from the table, gold runs along the road behind the dove, the hall lights up.
+   const map=$('map'),lights=$('lights'),info=$('venue-card'),small={s:.87,y:0};
+   // When the address rises, the whole map (with the hall) must fit above it on any screen.
+-  measures.push(()=>{if(!map||!info)return;const room=view.h-info.offsetHeight-18-10-64;small.s=Math.min(.87,room/map.offsetHeight);small.y=64+room/2-view.h/2});
++  measures.push(()=>{if(!map||!info)return;const room=view.h-info.offsetHeight-54-10-64;small.s=Math.min(.87,room/map.offsetHeight);small.y=64+room/2-view.h/2});
+   const hall=$('hall');let grown=0,room=1,shown=false,flown=0,there=false;
+   measures.push(()=>{if(hall)room=Math.min(1,(small.s*(map?.offsetHeight||1)+34)/hall.offsetHeight)});
+   if(hall)hall.dataset.live='';undo.push(()=>{delete hall?.dataset.live;delete hall?.dataset.on});
+@@ -202,7 +204,7 @@
+   card?.addEventListener('change',answer);undo.push(()=>{card?.removeEventListener('change',answer);delete card?.dataset.live;delete card?.dataset.on});
+   const rise=once(()=>{const w=view.w;fx.flare(w*.2,view.h*.62,1,.6);fx.sparks(w*.08,view.h*.45,50,7);fx.sparks(w*.92,view.h*.45,50,7)});
+   track('rsvp',(u,end)=>{fx.ambient(u<-.6||u>end-.5,true);if(u>-.5&&card&&!card.dataset.on)card.dataset.on='1';rise(u>-.5);const k=clamp((u+.95)/.7),q=1-land(k);if(k>=1){if(card){card.style.transform='';card.style.opacity='';card.style.visibility=''}}else put(card,{y:q*view.h*.22,rx:(1-k)*-42,s:1-(1-k)*.14});dark=span(u,-1,-.1)*.62});
+-  ticks.push(dt=>{bang*=.95**dt;const o=(dark*(1-.62*Math.min(1,bang))).toFixed(3);if(night&&o!==seen)night.style.opacity=seen=o});
++  ticks.push(dt=>{bang*=.95**dt;const o=(dark/.62*(1-.42*Math.min(1,bang))).toFixed(3),q=span(song(),77.72,78.22),f=(q*q*(3-2*q)).toFixed(3);if(night&&o+f!==seen){seen=o+f;night.style.opacity=o;night.style.setProperty('--f',f)}});
+  }
+  {// Gold dust gathers into two interlocked rings above the names.
+   // The names, scattered at the very beginning, come back together; rockets rise and lanterns fly off.
+@@ -267,27 +269,21 @@
+ }
+ 
+ const wait=(ms:number)=>new Promise(r=>setTimeout(r,ms));
+-/** After the reply is saved: the card folds into the emerald envelope, the cameo seals it, the dove takes it away. */
++/** The reply folds into the emerald envelope, the seal falls exactly one bar after the press, the dove takes it into the night. */
+ export async function sealReply(shell:HTMLElement,fx:Fx,happy:boolean){
+- const card=shell.querySelector<HTMLElement>('[data-m="rsvp-card"]'),mail=shell.querySelector<HTMLElement>('[data-m="mail"]');if(!card||!mail)return;
+- const part=(k:string)=>mail.querySelector<HTMLElement>(`[data-p="${k}"]`)!,moving:Animation[]=[];
+- const play=(e:Element,k:Keyframe[],o:KeyframeAnimationOptions)=>{const a=e.animate(k,{fill:'both',...o});moving.push(a);return a};
++ const card=shell.querySelector<HTMLElement>('[data-m="rsvp-card"]'),mail=shell.querySelector<HTMLElement>('[data-m="mail"]');if(!card||!mail||!happy)return;
++ const part=(k:string)=>mail.querySelector<HTMLElement>(`[data-p="${k}"]`)!;
++ const play=(e:Element,k:Keyframe[],o:KeyframeAnimationOptions)=>e.animate(k,{fill:'both',...o});
+  const w=shell.clientWidth,h=innerHeight,left=shell.getBoundingClientRect().left;
+- try{
+-  // The answer is already stored, so a failure here may only cost the decoration.
+-  play(card,[{opacity:1,transform:'none'},{opacity:1,transform:'perspective(1000px) rotateX(40deg) scale(.8,.45)',offset:.6},{opacity:0,transform:'perspective(1000px) scale(.45,.12)'}],{duration:800,easing:'cubic-bezier(.6,0,.4,1)'});
+-  await wait(480);mail.hidden=false;
+-  for(const k of ['seal','dove'])part(k).style.opacity='0';
+-  play(part('env'),[{transform:'translateY(60px) scale(.5)',opacity:0},{transform:'none',opacity:1}],{duration:520,easing:'cubic-bezier(.2,1.4,.5,1)'});
+-  play(part('slip'),[{transform:'translateY(-150%) rotate(-4deg)',opacity:0},{transform:'translateY(-115%) rotate(-2deg)',opacity:1,offset:.3},{transform:'none',opacity:1}],{duration:1150,easing:'ease-in-out'});
+-  await wait(1150);
+-  play(part('seal'),[{transform:'scale(3.4) rotate(-35deg)',opacity:0},{transform:'scale(.88)',opacity:1,offset:.7},{transform:'none',opacity:1}],{duration:480,easing:'cubic-bezier(.6,0,.8,.6)'});
+-  await wait(340);navigator.vibrate?.(25);const b=part('seal').getBoundingClientRect();fx.sparks(b.left-left+b.width/2,b.top+b.height/2,50,5.5);await wait(280);
+-  play(part('dove'),[{transform:`translate(${-w*.9}px,${-h*.25}px) scale(1.3)`,opacity:1},{transform:'none',opacity:1}],{duration:1000,easing:'ease-out'});await wait(1050);
+-  play(mail,[{transform:'none'},{transform:`translate(${-w*.07}px,${-h*.1}px) rotate(-5deg)`,offset:.25},{transform:`translate(${w*.12}px,${-h*.32}px) rotate(5deg) scale(.72)`,offset:.6},{transform:`translate(${w*.42}px,${-h*.85}px) rotate(-4deg) scale(.25)`}],{duration:2200,easing:'ease-in'});
+-  await wait(1950);
+- }catch{}finally{moving.forEach(a=>a.cancel());mail.hidden=true}
+- {const top=card.parentElement!.getBoundingClientRect().top+card.offsetTop;if(top<70||top>h*.6)window.scrollBy({top:top-Math.max(90,(h-card.offsetHeight)/2.4),behavior:'instant'})}
+- card.animate([{opacity:0,transform:'translateY(36px) scale(.94)'},{opacity:1,transform:'none'}],{duration:700,easing:'cubic-bezier(.2,1.25,.5,1)'});
+- if(happy)for(let i=0;i<3;i++){fx.burst(w*(.2+i*.3),h*(.3+(i%2)*.1),26,8);fx.sparks(w*(.2+i*.3),h*(.3+(i%2)*.1),34,6);await wait(230)}
++ play(card,[{opacity:1,transform:'none'},{opacity:1,transform:'perspective(1000px) rotateX(40deg) scale(.8,.45)',offset:.6},{opacity:0,transform:'perspective(1000px) scale(.45,.12)'}],{duration:800,easing:'cubic-bezier(.6,0,.4,1)'});
++ await wait(480);mail.hidden=false;
++ for(const k of ['seal','dove'])part(k).style.opacity='0';
++ play(part('env'),[{transform:'translateY(60px) scale(.5)',opacity:0},{transform:'none',opacity:1}],{duration:560,easing:'cubic-bezier(.2,1.4,.5,1)'});
++ play(part('slip'),[{transform:'translateY(-150%) rotate(-4deg)',opacity:0},{transform:'translateY(-115%) rotate(-2deg)',opacity:1,offset:.3},{transform:'translateY(-108%) rotate(0deg)',opacity:1,offset:.52},{transform:'none',opacity:1}],{duration:1480,easing:'ease-in-out'});
++ await wait(1589);
++ play(part('seal'),[{transform:'scale(3.4) rotate(-35deg)',opacity:0},{transform:'scale(.88)',opacity:1,offset:.7},{transform:'none',opacity:1}],{duration:480,easing:'cubic-bezier(.6,0,.8,.6)'});
++ await wait(340);const b=part('seal').getBoundingClientRect();fx.sparks(b.left-left+b.width/2,b.top+b.height/2,70,6.5);fx.flare(b.left-left+b.width/2,b.top+b.height/2,.8,.2);await wait(260);
++ play(part('dove'),[{transform:`translate(${-w*.9}px,${-h*.25}px) scale(1.3)`,opacity:1},{transform:'none',opacity:1}],{duration:850,easing:'ease-out'});await wait(880);
++ play(mail,[{transform:'none'},{transform:`translate(${-w*.07}px,${-h*.1}px) rotate(-5deg)`,offset:.25},{transform:`translate(${w*.12}px,${-h*.32}px) rotate(5deg) scale(.72)`,offset:.6},{transform:`translate(${w*.42}px,${-h*.85}px) rotate(-4deg) scale(.25)`}],{duration:1700,easing:'cubic-bezier(.5,0,.85,.7)'});
++ await wait(1690);mail.hidden=true;
+ }
+
+--- a/app/stardust.ts	2026-12-23 11:14:15.351464154 +0000
++++ b/app/stardust.ts	2026-12-23 13:00:12.529799274 +0000
+@@ -47,7 +47,7 @@
+  for(const [type,code] of [[gl.VERTEX_SHADER,VERTEX],[gl.FRAGMENT_SHADER,FRAGMENT]] as const){const s=gl.createShader(type)!;gl.shaderSource(s,code);gl.compileShader(s);gl.attachShader(program,s)}
+  gl.bindAttribLocation(program,0,'a');gl.bindAttribLocation(program,1,'h');gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
+- const N=tier==='ultra'?4600:tier==='medium'?2800:1400,dpr=Math.min(devicePixelRatio||1,tier==='ultra'?2:tier==='medium'?1.5:1.2),seeds=new Float32Array(N*4);
++ const N=tier==='ultra'?4600:tier==='medium'?2800:1400,dpr=Math.min(devicePixelRatio||1,tier==='ultra'?2.5:tier==='medium'?1.5:1.2),seeds=new Float32Array(N*4);
+  for(let i=0;i<seeds.length;i++)seeds[i]=Math.random();
+  const u=(n:string)=>gl.getUniformLocation(program,n),at={mode:u('mode'),T:u('T'),K:u('K'),B:u('B'),dpr:u('dpr'),res:u('res'),box:u('box'),tone:u('tone')};
+  const buffer=(i:number,size:number,data:Float32Array)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,0,0);return b};
