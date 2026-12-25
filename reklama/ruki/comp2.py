@@ -1,0 +1,131 @@
+# comp2.py OUT.mkv from to | still x N,N : version 2. The hands of version 1 in the emerald hall of the 3D ad; light and petals leave the phone; the camera dives into the 3D scenes and comes back
+import numpy as np,cv2,sys,glob,subprocess
+import comp as C
+from comp import hand,ease,n1,place,status,W,H,CAP,xx,yy
+FPS=30;SH=72;TOT=758+SH+1           # SH: the hands got one more bar of music than in the 3D ad
+PRE='../ad/ps/pre1080-%04d%s.npy'
+S=[C.S[0],
+   [(12.0,40),(14.75,71),(15.9,108),(17.25,134),(18.3,162),(19.35,182),(20.35,212)],
+   [(20.23,162),(20.73,182),(21.13,194),(21.27,194.4),(21.63,183),(21.88,180)],
+   [(21.72,242),(21.87,247),(22.16,252.4),(22.31,252.6),(22.65,246),(23.15,238),(23.65,248),(24.4,262)]]
+def pick(s,t):
+    x=np.interp(t,[p[0] for p in s],[p[1] for p in s]);i=int(x);f=x-i;A,B=hand(i),hand(i+1)
+    if f<.02: return A
+    # two neighbours are mixed only when the finger stands: a moving one would be seen double
+    d=(np.abs(A[::8,::8,3]-B[::8,::8,3])>.5).mean();return A*(1-f)+B*f if d<.0022 else (A if f<.5 else B)
+C.pick=pick
+C.S=S
+def back(n):
+    b=cv2.resize(cv2.imread('plate.png'),(1296,2304),interpolation=cv2.INTER_CUBIC).astype('f4')/255
+    b=np.clip(b,0,1)**1.12;r=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(17,17)).astype('f4');b=cv2.filter2D(b**2.6,-1,r/r.sum())**(1/2.6)
+    b*=np.array([.74,.80,.82],'f4');hot=np.clip(b.min(2)-.52,0,1);return b+cv2.GaussianBlur(hot,(0,0),50)[...,None]*np.array([.35,.6,.8],'f4')*.8
+BG=back(0)
+FL=[(242,975),(595,900),(688,958)]   # candle flames on the 810-wide plate
+sh=cv2.imread('petals.png',-1).astype('f4')/255
+def cut():
+    n,l,s,_=cv2.connectedComponentsWithStats((sh[...,3]>.3).astype('u1'));o=[]
+    for i in range(1,n):
+        x,y,w,h,a=s[i]
+        if a<900: continue
+        q=sh[y:y+h,x:x+w].copy();q[...,3]*=(l[y:y+h,x:x+w]==i)|(q[...,3]<.3);z=150/max(w,h);q[...,:3]*=q[...,3:];o.append(cv2.resize(q,None,fx=z,fy=z,interpolation=cv2.INTER_AREA))
+    return o
+PT=cut();rng=np.random.default_rng(5)
+def petal(out,k,x,y,z,a,f,al,blur=0):
+    q=PT[k%len(PT)];h,w=q.shape[:2];r=int(max(w,h)*z*.75+blur*2+3);X,Y=int(x),int(y)
+    if X+r<0 or Y+r<0 or X-r>=1080 or Y-r>=1920 or z<.02: return
+    M=cv2.getRotationMatrix2D((w/2,h/2),a,z);M=np.diag([1,1]).astype('f8')@M;M[0]*=1;c=np.array([[max(.18,abs(f)),0],[0,1.]]);M=np.c_[c@(M[:,:2]),c@(M[:,2]-[w/2,h/2])+[r+x-X,r+y-Y]]
+    p=cv2.warpAffine(q,M,(2*r,2*r),flags=cv2.INTER_AREA if z<.5 else cv2.INTER_LINEAR)
+    if blur>.6: p=cv2.GaussianBlur(p,(0,0),blur)
+    x0,x1,y0,y1=max(0,X-r),min(1080,X+r),max(0,Y-r),min(1920,Y+r);p=p[y0-Y+r:y1-Y+r,x0-X+r:x1-X+r]*al;out[y0:y1,x0:x1]=out[y0:y1,x0:x1]*(1-p[...,3:])+p[...,:3]
+FALL=np.c_[rng.uniform(0,1080,26),rng.uniform(0,2300,26),rng.uniform(.14,.36,26),rng.uniform(70,150,26),rng.uniform(0,6.28,26),rng.uniform(-70,70,26)]
+def falling(out,t,near):
+    for i,(X,Y,z,v,p,w) in enumerate(FALL):
+        if (i%6==0)!=near: continue
+        if near: z*=2.1;v*=1.6
+        y=(Y+v*t)%2300-190;x=X+60*np.sin(t*.8+p);petal(out,i,x,y,z,w*t+p*57,np.cos(t*1.7+p),.55 if near else .8,7 if near else 1.5)
+BU=np.c_[rng.uniform(0,6.28,85),rng.uniform(.35,1,85),rng.uniform(.18,.75,85),rng.uniform(0,6.28,85),rng.uniform(-200,200,85),rng.uniform(0,.9,85)]
+def burst(out,t,t0,c,g=1,num=85):
+    # petals fly out of the screen into the room, toward the viewer
+    for i,(a,s,z,p,w,d) in enumerate(BU[:num]):
+        u=t-t0-d
+        if u<=0 or u>2.6: continue
+        r=(1-np.exp(-u*2.3))*980*s*g;x=c[0]+np.cos(a)*r;y=c[1]+np.sin(a)*r*1.15-60*u+170*u*u;q=z*(.25+.95*min(1,u*1.3));petal(out,i,x,y,q,w*u+p*57,np.cos(u*4+p),min(1,u*9)*np.clip((2.6-u)/.5,0,1),max(0,(q-.62)*14))
+def beams(t,c,g,s=1.):
+    x,y=xx*4-c[0],yy*4-c[1];an=np.arctan2(y,x);r=np.hypot(x,y);b=0
+    for f,p,sp in((7,.3,.35),(11,1.7,-.5),(17,4.1,.3),(27,2.2,-.25)): b=b+np.sin(an*f+p+sp*t*2)
+    b=np.clip(b/4+.30,0,1)**1.8;q=(b*np.exp(-r/(620*s))*1.5+1.1*np.exp(-(r/(330*s))**2))*g;return cv2.resize(q.astype('f4'),(1080,1920),interpolation=cv2.INTER_LINEAR)[...,None]
+def light(o,b):
+    # warm light laid over the picture: on the green it stays gold
+    b=np.maximum(b,0);m=1-np.exp(-b*1.1);w=np.array([.50,.80,1.],'f4')+np.array([.42,.18,.06],'f4')*np.clip(b-.5,0,1);return o*(1-.72*m)+w*m*1.02
+def flash(o,k):
+    o=o*(1+2.2*k)+np.array([.62,.80,.92],'f4')*k**1.6;return np.where(o>.8,.8+.2*(1-np.exp(-(o-.8)/.2)),o)
+def zoomblur(a,k,c):
+    w,h=540,960;q=cv2.resize(a,(w,h),interpolation=cv2.INTER_AREA);o=q;cx,cy=c[0]/2,c[1]/2
+    for i in range(6): z=1+k*.5**(i+1);o=(o+cv2.warpAffine(o,np.float32([[z,0,cx*(1-z)],[0,z,cy*(1-z)]]),(w,h),borderMode=cv2.BORDER_REPLICATE))*.5
+    m=min(1,k*7);return a*(1-m)+cv2.resize(o,(1080,1920))*m
+TIN,TOUT,TEND=4.5,388/30,(641+SH)/30
+CS=C.T.mean(0)                       # middle of the screen on the hands picture
+def camera(t):
+    if t<TIN: z=1.02+.07*ease(1.2,3.9,t);d=np.clip((t-3.95)/(TIN-3.95),0,1)**2.6;z*=1+1.5*d
+    else:
+        z=1.09+.035*np.sin((t-TOUT)*.45);e=1-np.clip((t-TOUT)/.75,0,1);z*=1+1.25*e**3;d=np.clip((t-TEND+.55)/.55,0,1)**2.6;z*=1+1.5*d
+    p=sum(np.exp(-((t-a)/.09)**2) for a in(1.02,21.17,22.24));m=1 if z<1.2 else 1/z
+    return 13*n1(t,.3)*m,(11*n1(t,1.7)-6*p)*m+(30 if t>TIN else 0),.55*n1(t*.8,4.1),z
+def scene(t):
+    n=int(round(t*FPS));x,y,r,z=camera(t);zb=1+(z-1)*.35
+    Mb=cv2.getRotationMatrix2D((648,1152),r*.45,zb);Mb[0,2]+=x*.45-108;Mb[1,2]+=y*.45-192
+    out=cv2.warpAffine(BG,Mb,(1080,1920),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT)
+    for i,(fx,fy) in enumerate(FL):
+        q=Mb@[fx*1.6,fy*1.6,1];f=.30+.10*n1(t*5,i*2.3);out+=cv2.resize(np.exp(-(((xx*4-q[0])/120)**2+((yy*4-q[1])/150)**2)).astype('f4')*f,(1080,1920))[...,None]*np.array([.32,.68,1.],'f4')
+    falling(out,t,False)
+    # the camera turns around the middle of the picture, dives go to the middle of the screen
+    M=place(x,y,r,z,60,62);u=min(1,max(0,(z-1.15)/.8));c=M@[CS[0],CS[1],1];M[0,2]+=(540-c[0])*u;M[1,2]+=(960-c[1])*u;c=M@[CS[0],CS[1],1]
+    s=cv2.imread(('scr2' if t<TIN else 'scr3')+'/%04d.jpg'%n);status(s);s=s.astype('f4')/255;h,w=s.shape[:2]
+    P=np.vstack([M,[0,0,1]])@cv2.getPerspectiveTransform(np.array([[0,0],[w,0],[w,h],[0,h]],'f4'),C.TB)
+    sl=cv2.warpPerspective(s,P,(1080,1920),flags=cv2.INTER_AREA if z<1.2 else cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE);k=cv2.warpPerspective(np.ones((h,w),'f4'),P,(1080,1920))[...,None]
+    m=np.clip(cv2.warpAffine(C.hands(t),M,(1080,1920),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE),0,1);a=m[...,3:];skin=np.clip((m[...,2:3]-m[...,:1])*6-.25,0,1)
+    q=cv2.resize(sl*k,(270,480),interpolation=cv2.INTER_AREA);glow=cv2.resize(cv2.GaussianBlur(q,(0,0),26)+.6*cv2.GaussianBlur(q,(0,0),9),(1080,1920))
+    B=0
+    if t<TIN: B=1.0*np.exp(-((t-1.07)/.16)**2)*.7+.95*ease(1.95,2.6,t)*(1+.12*n1(t*3,1))+.9*ease(3.7,4.5,t)
+    B+=1.3*np.exp(-max(0,t-22.34)/.45)*(t>22.3)
+    if B>.02: bm=beams(t,c,B,1+.5*ease(2,4.4,t));out=light(out,bm*.95)
+    out=out+glow*.30*np.array([.9,1.,1.],'f4')
+    # a soft shadow of the phone and the hand lifts them from the hall
+    hs=cv2.GaussianBlur(cv2.resize(np.maximum(m[...,3],k[...,0]),(270,480),interpolation=cv2.INTER_AREA),(0,0),13);out=out*(1-.38*cv2.resize(cv2.warpAffine(hs,np.float32([[1,0,5],[0,1,9]]),(270,480)),(1080,1920))[...,None])
+    sd=cv2.GaussianBlur(cv2.resize(m[...,3]*skin[...,0],(270,480),interpolation=cv2.INTER_AREA),(0,0),4.5);sd=cv2.resize(cv2.warpAffine(sd,np.float32([[1,0,-4],[0,1,5]]),(270,480)),(1080,1920))[...,None]
+    glass=np.clip(1-abs(((np.arange(1080)[None,:]+np.arange(1920)[:,None]*.45)-(1130+x*3))/150),0,1).astype('f4')[...,None]*.04
+    out=out*(1-k)+(sl*1.05*(1-.42*sd)+glass)*k
+    # skin: calmer red, warm candle light, a thin golden rim from the hall behind
+    hd=m[...,:3];g=hd.mean(2,keepdims=True);hd=hd*(1-.14*skin)+g*.14*skin;hd=hd*(1+skin*(np.array([.88,.97,.99],'f4')-1))
+    e=np.clip(m[...,3]-cv2.warpAffine(m[...,3],np.float32([[1,0,-7],[0,1,9]]),(1080,1920)),0,1);e=cv2.GaussianBlur(e,(0,0),3.5)[...,None]
+    hd=hd*(1+.18*np.minimum(g*0+glow.mean(2,keepdims=True),1.1)*skin)+glow*.04*a+e*a*np.array([.26,.42,.5],'f4')*.55
+    out=out*(1-a)+hd
+    if B>.02: out=light(out,bm*.42*(1-.6*k)*(1-.5*a))
+    if t<TIN: burst(out,t,2.0,c)
+    burst(out,t,22.35,c,1.1,60);falling(out,t,True)
+    v=1-.30*np.clip(((xx-135)/190)**2+((yy-250)/330)**2-.30,0,1.2);out*=cv2.resize(v,(1080,1920))[...,None]
+    hot=cv2.resize(np.clip(out-.86,0,1.2),(270,480),interpolation=cv2.INTER_AREA);out+=cv2.resize(cv2.GaussianBlur(hot,(0,0),9)+cv2.GaussianBlur(hot,(0,0),24),(1080,1920))*np.array([.75,.9,1.],'f4')*.30
+    out=np.where(out>.82,.82+.18*(1-np.exp(-(out-.82)/.18)),out);out=np.clip(out,0,1);out=out+.13*(out-.5)*(1-abs(2*out-1))
+    W_=np.array([.88,.97,1.],'f4')
+    if t<TIN: d=np.clip((t-4.0)/.5,0,1)**2;out=zoomblur(out,.22*d,c) if d>.03 else out;out=flash(out,np.clip((t-4.22)/.28,0,1)**1.6)
+    else:
+        d=1-np.clip((t-TOUT)/.55,0,1);out=zoomblur(out,.2*d*d,c) if d>.03 else out;out=flash(out,d**2)
+        d=np.clip((t-TEND+.5)/.5,0,1)**2;out=zoomblur(out,.22*d,c) if d>.03 else out;out=flash(out,np.clip((t-TEND+.28)/.28,0,1)**1.6)
+    return np.clip(out,0,1)
+_y=np.linspace(-1,1,430)[:,None];SHADE=(np.exp(-(_y/.72)**4)*np.exp(-(np.linspace(-1,1,1080)[None]/1.0)**6)*.42)[...,None].astype('f4')
+def frame(n):
+    t=n/FPS;p=n if n<388 else n-SH
+    if n<135 or 388<=n<641+SH: out=scene(t)
+    else: out=(np.load(PRE%(p,'cyr' if 135<=p<=207 else '')).astype('f4')/65535)[...,::-1].copy()
+    out[70:500]*=1-SHADE*np.array([.85,.72,.92],'f4')
+    out+=np.random.default_rng(n).normal(0,.0075,(1920,1080,1)).astype('f4')
+    ca=CAP[...,3:];Y=140;out[Y:Y+CAP.shape[0]]=out[Y:Y+CAP.shape[0]]*(1-ca)+CAP[...,:3]*ca
+    return (np.clip(out,0,1)*255+.5).astype('u1')
+if __name__=='__main__':
+    o=sys.argv[1]
+    if o=='still':
+        for n in map(int,sys.argv[3].split(',')): cv2.imwrite('st%04d.jpg'%n,frame(n),[1,93])
+    else:
+        a,b=int(sys.argv[2]),int(sys.argv[3]);f=subprocess.Popen(['../opt/v/ff9','-y','-loglevel','error','-f','rawvideo','-pix_fmt','bgr24','-s','1080x1920','-r','30','-i','-','-c:v','libx264','-preset','ultrafast','-qp','6','-threads','1',o],stdin=subprocess.PIPE)
+        for n in range(a,b): f.stdin.write(frame(n).tobytes())
+        f.stdin.close();sys.exit(f.wait())

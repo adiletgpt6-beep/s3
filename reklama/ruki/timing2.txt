@@ -1,0 +1,15 @@
+// v2: what stands in app/cinema.ts of the filming copy instead of SHOTS, and the touches in app/score.ts
+export const SHOTS:Shot[]=[
+ {to:['hero',0],move:0,at:0},
+ {to:['letter','read'],move:1.05,at:8.05,curve:'out',creep:.03},
+ {to:['date',.06],move:1.05,at:11.05,curve:'out',creep:.03},
+ {to:['count',.08],move:0.95,at:13.40,curve:'out',creep:.03},
+ {to:['program',.04],move:1.05,at:15.80,curve:'out',creep:.03},
+ {to:['dress',.04],move:1.05,at:18.30,curve:'out',creep:.03},
+ {to:['rsvp','read'],move:0.95,at:20.30,curve:'out',creep:.03},
+];
+// score.ts:
+ [PRESS-.16,'press'],[PRESS,'open'],
+ [5.4,'name',NAME],
+ [21.15,'yes'],[22.2,'touch'],[22.3,'send'],
+];
