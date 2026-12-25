@@ -1,0 +1,4 @@
+# go3.sh night|day frames
+mkdir -p seg_$1;rm -f seg_$1/*;for ((a=0;a<$2;a+=52));do b=$((a+52));[ $b -gt $2 ]&&b=$2;printf '%02d %d %d\n' $((a/52)) $a $b;done|V=$1 xargs -P 4 -L 1 sh -c 'nice -n 3 ../ad/bl/bin/python comp3.py seg_$V/$0.mkv $1 $2 2>>seg_$V/err.txt && echo $0 >>seg_$V/done.txt'
+for f in seg_$1/??.mkv;do echo "file '$PWD/$f'";done >seg_$1/l.txt
+../opt/v/ff9 -loglevel error -y -f concat -safe 0 -i seg_$1/l.txt -f f32le -ar 48000 -ac 2 -i mix2$1.f32 -vf "scale=in_color_matrix=bt601:in_range=tv:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv" -af "loudnorm=I=-14:TP=-1.2:LRA=11,aresample=48000" -c:v libx264 -preset fast -crf 18.5 -maxrate 14M -bufsize 21M -profile:v high -level 4.2 -g 60 -c:a aac -b:a 256k -shortest -movflags +faststart out/$1.mp4 2>>seg_$1/err.txt; echo ALL >>seg_$1/done.txt

@@ -1,0 +1,5 @@
+const {chromium}=require('playwright'),fs=require('fs');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:1080,height:420}});
+const f=fs.readdirSync('/home/user/s3/public/fonts').filter(x=>/woff2$/.test(x)&&/corm/i.test(x));
+const ff=f.map(x=>`@font-face{font-family:C${/cyr|ky/i.test(x)?'':''};src:url(data:font/woff2;base64,${fs.readFileSync('/home/user/s3/public/fonts/'+x).toString('base64')});font-weight:300 700;${/ital/i.test(x)?'font-style:italic':''}}`);
+await p.setContent(`<style>${ff.join('')}body{margin:0;background:transparent;width:1080px}div{font:600 86px/1.12 C,serif;color:#0c3a29;-webkit-text-stroke:1.8px #0c3a29;text-align:center;padding:60px 60px;text-shadow:0 0 14px rgba(255,250,238,.95),0 0 40px rgba(255,248,232,.9)}span{font-size:66px;letter-spacing:2px}</style><div>Мен көргөн эң кооз<br>тойго чакыруу <span>🥹💍❤️</span></div>`);
+await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(300);await p.screenshot({path:'capd.png',omitBackground:true});console.log(f);await b.close()})()
