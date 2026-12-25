@@ -1,6 +1,9 @@
 import numpy as np,sys
 V=sys.argv[1] if len(sys.argv)>1 else '';TOT=759 if V=='night' else 933 if V=='day' else 831
 exec(open('snd.py').read().split("for a in(1.0")[0].replace("D=26.4","D=TOT/30"))
+KY=V=='day' and len(sys.argv)>2      # snd2.py day SONG.f32 : another song (48 kHz stereo, already cut and fitted to the bars)
+if KY:
+    s=np.fromfile(sys.argv[2],'f4').reshape(-1,2).astype('f8');s=np.r_[s,np.zeros((N,2))][:N];s*=.150/np.sqrt((s**2).mean())
 fxa=np.fromfile('../ad/snd/fx.f32','f4').reshape(-1,2).astype('f8')
 def part(a,b,sh=0,g=1):
     i,j=int(a*R),min(int(b*R),len(fxa));x=fxa[i:j].copy();k=int(.12*R);x[:k]*=np.linspace(0,1,k)[:,None];x[-k:]*=np.linspace(1,0,k)[:,None];o=i+int(sh*R);x=x[:N-o];fx[o:o+len(x)]+=x*g
@@ -20,4 +23,4 @@ if V=='day':
 n=int(1.2*R);u=np.arange(n)/n;put(3.3,lp(rng.normal(0,1,n),1800)*u**3,.16)   # the dive
 m=s*.86*np.minimum(1,t/.12)[:,None]+fx;m*=np.clip((D-t)/.9,0,1)[:,None]**1.2
 q=.80;m=np.where(abs(m)>q,np.sign(m)*(q+(.93-q)*(1-np.exp(-(abs(m)-q)/(.93-q)))),m)
-print('fx rms',np.sqrt((fx**2).mean()),'song',np.sqrt((s**2).mean()),'pk',abs(m).max());m.astype('f4').tofile('mix2%s.f32'%V)
+print('fx rms',np.sqrt((fx**2).mean()),'song',np.sqrt((s**2).mean()),'pk',abs(m).max());m.astype('f4').tofile('mix2%s%s.f32'%(V,'_ky' if KY else ''))

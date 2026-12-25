@@ -1,7 +1,7 @@
 # V=night|day comp3.py OUT.mkv from to | still x N,N : two more versions of comp2.py. night: a dark hall, lanterns, two dives. day: a light hall, the camera never leaves the phone, the 3D scenes stand on its screen
 # (comp2) OUT.mkv from to | still x N,N : version 2. The hands of version 1 in the emerald hall of the 3D ad; light and petals leave the phone; the camera dives into the 3D scenes and comes back
 import numpy as np,cv2,sys,os,glob,subprocess
-V=os.environ['V'];DAY=V=='day'
+V=os.environ['V'];DAY=V=='day';L=os.environ.get('L','ky')   # L: language (day only)
 import comp as C
 from comp import hand,ease,n1,place,status,W,H,CAP,xx,yy
 FPS=30;SH=72;BAR=2.409           # SH: the hands got one more bar of music than in the 3D ad
@@ -102,13 +102,13 @@ def camera(t,a,b):
     p=sum(np.exp(-((t-q)/.09)**2) for q in(1.02,21.17,22.24));m=1 if z<1.2 else 1/z
     return 13*n1(t,.3)*m,(11*n1(t,1.7)-6*p)*m+(30*ease(4.4,5.2,t) if DAY else 30*(a>0)),.55*n1(t*.8,4.1),z
 def ad3(n,crop=False):
-    q=(np.load(PRE%(n,'cyr' if 135<=n<=207 else '')).astype('f4')/65535)[...,::-1]
+    q=(np.load(PRE%(n,('cyr' if L in('ky','ru','kk') else 'lat') if 135<=n<=207 else '')).astype('f4')/65535)[...,::-1]
     return q[:,104:976].copy() if crop else q.copy()
 def page(t,n):
     # what is on the screen
     if DAY and 135<=n<388: s=ad3(n,True)
     elif DAY and n>=713: s=ad3(min(748,n-SH),True)
-    else: return cv2.imread(('scr2' if n<140 else 'scr3')+'/%04d.jpg'%n)
+    else: return cv2.imread((('scr2' if n<140 else 'scr3') if L=='ky' else 'scr_'+L)+'/%04d.jpg'%n)
     return np.ascontiguousarray((np.clip(s,0,1)*255).astype('u1'))
 def scene(t,o,a_,b_):
     n=int(round(t*FPS));x,y,r,z=camera(t,a_,b_);zb=1+(z-1)*.35
@@ -154,7 +154,7 @@ def scene(t,o,a_,b_):
         d=np.clip((t-b_+.5)/.5,0,1)**2;out=zoomblur(out,.22*d,c) if d>.03 else out;out=flash(out,np.clip((t-b_+.28)/.28,0,1)**1.6)
     return np.clip(out,0,1)
 _y=np.linspace(-1,1,430)[:,None];SHADE=(np.exp(-(_y/.72)**4)*np.exp(-(np.linspace(-1,1,1080)[None]/1.0)**6)*.42)[...,None].astype('f4')
-if DAY: EC=[(cv2.imread('end_%s.png'%k,-1).astype('f4')/255,y) for k,y in(('logo',560),('cta',860),('wa',1160))]
+if DAY: EC=[(cv2.imread('end/%s_%s.png'%(L,k),-1).astype('f4')/255,y) for k,y in(('logo',560),('cta',860),('wa',1160))]
 TE=26.55                             # the end card: the room goes soft, logo, the call and WhatsApp stand in front
 def pop(out,q,y,u,z):
     if u<=0: return
@@ -164,27 +164,37 @@ def endcard(out,t):
     k=ease(TE,TE+.55,t);q=cv2.resize(out,(270,480),interpolation=cv2.INTER_AREA);q=cv2.resize(cv2.GaussianBlur(q,(0,0),1.+6*k),(1080,1920),interpolation=cv2.INTER_CUBIC);m=min(1,k*2.5);out=out*(1-m)+q*m
     veil=np.exp(-((np.arange(1920)-870)/620.)**4)[:,None,None].astype('f4');out=out+(np.array([.90,.96,.985],'f4')-out)*(.50+.30*veil)*k
     burst(out,t,TE+.25,(540,900),1.25,60);falling(out,t+3,False)
+    return out
+def card(out,t):
     for i,(q,y) in enumerate(EC):
         a=TE+.35+.22*i;u=np.clip((t-a)/.45,0,1);v=u-1;b=1+v*v*(2.7*v+1.7);z=.72+.28*b
         if i==2: z*=1+.028*max(0,np.sin((t-a-.75)*2*np.pi/(BAR/2)))**2*(t>a+.75)
         pop(out,q,y,min(1,u*2.2),z)
     return out
-CP=cv2.imread('capd.png' if DAY else 'cap.png',-1).astype('f4')/255
+CP=cv2.imread(('capd.png' if L=='ky' else 'cap_%s.png'%L) if DAY else 'cap.png',-1).astype('f4')/255
 def frame(n):
+    # day: where the 3D scenes and the end card stand, the picture is the same in every language: kept in cf/ without words
+    c=DAY and (135<=n<388 or n>=713) and 'cf/%04d%s.npy'%(n,('c' if L in('ky','ru','kk') else 'l') if n<208 else '')
+    if c and os.path.exists(c): out=np.load(c).astype('f4')/65535
+    else:
+        out=room(n)
+        if c: np.save(c+'.%d.npy'%os.getpid(),(np.clip(out,0,1)*65535+.5).astype('u2'));os.replace(c+'.%d.npy'%os.getpid(),c)
+    t=n/FPS;ck=1.
+    if DAY and t>TE: card(out,t);ck=1-ease(TE+.05,TE+.35,t)
+    out+=np.random.default_rng(n).normal(0,.0075,(1920,1080,1)).astype('f4')
+    ca=CP[...,3:]*ck;Y=140;out[Y:Y+CP.shape[0]]=out[Y:Y+CP.shape[0]]*(1-ca)+CP[...,:3]*ca
+    return (np.clip(out,0,1)*255+.5).astype('u1')
+def room(n):
     t=n/FPS;i=max(j for j,q in enumerate(TL) if q[1]<=t+1e-6);k,a,p=TL[i]
     if k=='p': e=99 if DAY else p+TL[i+1][1]-a;out=scene(p+t-a,t,p,e)
     else: out=ad3(p+n-int(round(a*FPS)))
     if not DAY: out[70:500]*=1-SHADE*np.array([.85,.72,.92],'f4')
     else: out[70:500]+=(np.array([.86,.94,.98],'f4')-out[70:500])*SHADE*.8
-    ck=1.
-    if DAY and t>TE: out=endcard(out,t);ck=1-ease(TE+.05,TE+.35,t)
-    out+=np.random.default_rng(n).normal(0,.0075,(1920,1080,1)).astype('f4')
-    ca=CP[...,3:]*ck;Y=140;out[Y:Y+CP.shape[0]]=out[Y:Y+CP.shape[0]]*(1-ca)+CP[...,:3]*ca
-    return (np.clip(out,0,1)*255+.5).astype('u1')
+    return endcard(out,t) if DAY and t>TE else out
 if __name__=='__main__':
     o=sys.argv[1]
     if o=='still':
-        for n in map(int,sys.argv[3].split(',')): cv2.imwrite(V+'%04d.jpg'%n,frame(n),[1,93])
+        for n in map(int,sys.argv[3].split(',')): cv2.imwrite((V if L=='ky' else L)+'%04d.jpg'%n,frame(n),[1,93])
     else:
         a,b=int(sys.argv[2]),int(sys.argv[3]);f=subprocess.Popen(['../opt/v/ff9','-y','-loglevel','error','-f','rawvideo','-pix_fmt','bgr24','-s','1080x1920','-r','30','-i','-','-c:v','libx264','-preset','ultrafast','-qp','6','-threads','1',o],stdin=subprocess.PIPE)
         for n in range(a,b): f.stdin.write(frame(n).tobytes())
