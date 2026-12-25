@@ -23,7 +23,7 @@ S[-1]=S[-1][:-2]+[(23.25,237)];S+=[[(23.05,316),(27.9,334)]]
 C.S=S
 # (what, first second, page second or frame of the 3D ad); the hands and the pages live in page time
 TL=[('p',0,0)] if DAY else [('p',0,0),('3',135/30,135),('p',208/30,13.4),('3',316/30,280),('p',424/30,16.65),('3',641/30,641),('e',759/30,0)]
-TOT=831 if DAY else 759
+TOT=933 if DAY else 759      # day: 3.4 s more for the end card
 def back(n):
     b=cv2.resize(cv2.imread('p_%s.png'%V),(1296,2304),interpolation=cv2.INTER_CUBIC).astype('f4')/255
     b=np.clip(b,0,1)**1.12;r=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(17,17)).astype('f4');b=cv2.filter2D(b**2.6,-1,r/r.sum())**(1/2.6)
@@ -107,7 +107,7 @@ def ad3(n,crop=False):
 def page(t,n):
     # what is on the screen
     if DAY and 135<=n<388: s=ad3(n,True)
-    elif DAY and n>=713: s=ad3(min(758,n-SH),True)
+    elif DAY and n>=713: s=ad3(min(748,n-SH),True)
     else: return cv2.imread(('scr2' if n<140 else 'scr3')+'/%04d.jpg'%n)
     return np.ascontiguousarray((np.clip(s,0,1)*255).astype('u1'))
 def scene(t,o,a_,b_):
@@ -154,6 +154,21 @@ def scene(t,o,a_,b_):
         d=np.clip((t-b_+.5)/.5,0,1)**2;out=zoomblur(out,.22*d,c) if d>.03 else out;out=flash(out,np.clip((t-b_+.28)/.28,0,1)**1.6)
     return np.clip(out,0,1)
 _y=np.linspace(-1,1,430)[:,None];SHADE=(np.exp(-(_y/.72)**4)*np.exp(-(np.linspace(-1,1,1080)[None]/1.0)**6)*.42)[...,None].astype('f4')
+if DAY: EC=[(cv2.imread('end_%s.png'%k,-1).astype('f4')/255,y) for k,y in(('logo',560),('cta',860),('wa',1160))]
+TE=26.55                             # the end card: the room goes soft, logo, the call and WhatsApp stand in front
+def pop(out,q,y,u,z):
+    if u<=0: return
+    h,w=q.shape[:2];q=np.dstack([q[...,:3]*q[...,3:],q[...,3]]);M=np.float32([[z,0,540-w/2*z],[0,z,60+h/2-h/2*z+30*(1-u)]]);p=cv2.warpAffine(q,M,(1080,h+120),flags=cv2.INTER_AREA if z<1 else cv2.INTER_LINEAR)*u
+    a=y-h//2-60;out[a:a+h+120]=out[a:a+h+120]*(1-p[...,3:])+p[...,:3]
+def endcard(out,t):
+    k=ease(TE,TE+.55,t);q=cv2.resize(out,(270,480),interpolation=cv2.INTER_AREA);q=cv2.resize(cv2.GaussianBlur(q,(0,0),1.+6*k),(1080,1920),interpolation=cv2.INTER_CUBIC);m=min(1,k*2.5);out=out*(1-m)+q*m
+    veil=np.exp(-((np.arange(1920)-870)/620.)**4)[:,None,None].astype('f4');out=out+(np.array([.90,.96,.985],'f4')-out)*(.50+.30*veil)*k
+    burst(out,t,TE+.25,(540,900),1.25,60);falling(out,t+3,False)
+    for i,(q,y) in enumerate(EC):
+        a=TE+.35+.22*i;u=np.clip((t-a)/.45,0,1);v=u-1;b=1+v*v*(2.7*v+1.7);z=.72+.28*b
+        if i==2: z*=1+.028*max(0,np.sin((t-a-.75)*2*np.pi/(BAR/2)))**2*(t>a+.75)
+        pop(out,q,y,min(1,u*2.2),z)
+    return out
 CP=cv2.imread('capd.png' if DAY else 'cap.png',-1).astype('f4')/255
 def frame(n):
     t=n/FPS;i=max(j for j,q in enumerate(TL) if q[1]<=t+1e-6);k,a,p=TL[i]
@@ -161,8 +176,10 @@ def frame(n):
     else: out=ad3(p+n-int(round(a*FPS)))
     if not DAY: out[70:500]*=1-SHADE*np.array([.85,.72,.92],'f4')
     else: out[70:500]+=(np.array([.86,.94,.98],'f4')-out[70:500])*SHADE*.8
+    ck=1.
+    if DAY and t>TE: out=endcard(out,t);ck=1-ease(TE+.05,TE+.35,t)
     out+=np.random.default_rng(n).normal(0,.0075,(1920,1080,1)).astype('f4')
-    ca=CP[...,3:];Y=140;out[Y:Y+CP.shape[0]]=out[Y:Y+CP.shape[0]]*(1-ca)+CP[...,:3]*ca
+    ca=CP[...,3:]*ck;Y=140;out[Y:Y+CP.shape[0]]=out[Y:Y+CP.shape[0]]*(1-ca)+CP[...,:3]*ca
     return (np.clip(out,0,1)*255+.5).astype('u1')
 if __name__=='__main__':
     o=sys.argv[1]
