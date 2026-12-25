@@ -54,7 +54,8 @@ export default function Home(){
  const shell=useRef<HTMLElement>(null),dustCanvas=useRef<HTMLCanvasElement>(null),fx=useRef<Fx|null>(null),veil=useRef<HTMLDivElement>(null),portal=useRef<HTMLDivElement>(null),holdFrame=useRef<HTMLCanvasElement>(null),grainFrame=useRef<HTMLCanvasElement>(null),lightCanvas=useRef<HTMLCanvasElement>(null),stardust=useRef<Stardust|null>(null);
  const [flat,setFlat]=useState(false);
  // The engine; what has been chosen for this phone and this connection; the scroll film.
- const [kit,setKit]=useState<Kit|null>(null),[level,setLevel]=useState<{phone:Level;net:Level}>({phone:2,net:2}),[pics,setPics]=useState({base:'/media/scene/',ext:'.webp'}),[clip,setClip]=useState<HTMLVideoElement|null>(null),[played,setPlayed]=useState<Partial<Record<Part,string>>>({}),[song,setSong]=useState('music.m4a');
+ const [kit,setKit]=useState<Kit|null>(null),[level,setLevel]=useState<{phone:Level;net:Level}>({phone:2,net:2}),[pics,setPics]=useState({base:'/media/scene/',ext:'.webp'}),[clip,setClip]=useState<HTMLVideoElement|null>(null),[played,setPlayed]=useState<Partial<Record<Part,string>>>({}),[light,setLight]=useState(false);
+ const own=wedding.songs[lang],song=(own?.song||'music')+(light?'-s.webm':'.m4a'),chime=useRef<HTMLAudioElement>(null),mine=useRef(own);mine.current=own;
  // The guest has tapped before everything was here; the opening goes on without its film; there are no moving scenes at all.
  const tapped=useRef(false),alone=useRef(false),bare=useRef(false),spare=useRef<()=>void>(()=>{});
  const [Picker,setPicker]=useState<ComponentType<QualityInfo>|null>(null),info=useRef<Pick<QualityInfo,'auto'|'mbps'>>({});
@@ -103,7 +104,7 @@ export default function Home(){
    const [engine]=await Promise.all([scenes(),wholeStyle()]),env=readEnv({bench:await speed,mbps:measureMbps()});if(off())return;
    try{sessionStorage.removeItem('s3.again')}catch{}
    const auto={phone:phoneLevel(env),net:netLevel(env)},phone=ask.phone||auto.phone,net=ask.net||auto.net,small=phone===1||net===1,ext=/\.avif$/.test(cover)?'.avif':'.webp',base='/media/scene/'+(small?'s/':'');
-   info.current={auto,mbps:env.mbps};setLevel({phone,net});setLook(tierOf(phone));setPics({base,ext});if(net===1&&lightSong())setSong('music-s.webm');
+   info.current={auto,mbps:env.mbps};setLevel({phone,net});setLook(tierOf(phone));setPics({base,ext});if(net===1&&lightSong())setLight(true);
    if(manual)void import('./picker').then(m=>setPicker(()=>m.Picker)).catch(()=>{});
    // Without the engine the invitation is still complete, only nothing moves.
    if(!engine){bare.current=true;setFlat(true);if(tapped.current)begin();return}
@@ -140,17 +141,32 @@ export default function Home(){
  useEffect(()=>()=>release(story.current),[]);
  function changeLang(value:Lang){setMenu(null);setLang(value);write('s3.lang',value);const u=new URL(location.href);u.searchParams.set('lang',value);history.replaceState(null,'',u);}
  function fadeTo(level:number,done?:()=>void){const a=audio.current;if(!a)return;cancelAnimationFrame(fade.current);const start=performance.now(),from=a.volume;function step(t:number){if(!a)return;const k=Math.min(1,(t-start)/450);try{a.volume=from+(level-from)*k}catch{}if(k<1)fade.current=requestAnimationFrame(step);else done?.()}fade.current=requestAnimationFrame(step);}
- function playSound(){const a=audio.current;if(!a)return;wanted.current=true;cancelAnimationFrame(fade.current);a.volume=0;a.play().then(()=>{if(wanted.current&&!document.hidden){setSound(true);fadeTo(.55)}else a.pause()}).catch(()=>{wanted.current=false;setSound(false)})}
- function toggleSound(){silent.current=wanted.current;if(wanted.current){wanted.current=false;setSound(false);fadeTo(0,()=>{if(!wanted.current)audio.current?.pause()})}else playSound()}
- useEffect(()=>{const pause=()=>{cancelAnimationFrame(fade.current);audio.current?.pause();setSound(false)};const visibility=()=>{if(document.hidden)pause();else if(wanted.current)playSound()};document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',pause);return()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',pause);cancelAnimationFrame(fade.current)}},[]);
- function reveal(){if(phase.current!=='opening')return;phase.current='open';if(timer.current)clearTimeout(timer.current);if(watchdog.current)clearTimeout(watchdog.current);opening.current?.pause();setStage('open');window.scrollTo(0,0)}
+ /** A press lets a phone play a sound later: it starts muted and stops at once, unless its time has come meanwhile. */
+ function ready(m:HTMLAudioElement|null,early:()=>boolean){if(!m||!m.paused)return;m.muted=true;m.play().then(()=>{if(early()){m.pause();try{m.currentTime=0}catch{}}m.muted=false}).catch(()=>{m.muted=false})}
+ const readySong=()=>ready(audio.current,()=>phase.current!=='open'||!wanted.current);
+ /** The language has its own song: the envelope opens with its own sound, the song waits for the open invitation. */
+ function ring(){
+  const c=chime.current;wanted.current=true;setSound(true);readySong();if(!c)return;
+  c.muted=false;c.volume=.55;c.play().then(()=>{if(!wanted.current||document.hidden)c.pause()}).catch(()=>{});
+ }
+ function hush(){
+  const c=chime.current;if(!c||c.paused)return;const from=performance.now(),v=c.volume;
+  const step=(t:number)=>{const k=Math.min(1,Math.max(0,(t-from)/900));try{c.volume=v*(1-k)}catch{}if(k<1&&!c.paused)requestAnimationFrame(step);else c.pause()};requestAnimationFrame(step);
+ }
+ function playSound(now=false){const a=audio.current;if(!a)return;if(mine.current&&phase.current!=='open'){ring();return}wanted.current=true;cancelAnimationFrame(fade.current);a.muted=false;a.volume=now?.55:0;a.play().then(()=>{if(wanted.current&&!document.hidden){setSound(true);fadeTo(.55)}else a.pause()}).catch(()=>{wanted.current=false;setSound(false)})}
+ function toggleSound(){silent.current=wanted.current;if(wanted.current){wanted.current=false;setSound(false);chime.current?.pause();fadeTo(0,()=>{if(!wanted.current)audio.current?.pause()})}else playSound()}
+ useEffect(()=>{const pause=()=>{cancelAnimationFrame(fade.current);audio.current?.pause();chime.current?.pause();setSound(false)};const visibility=()=>{if(document.hidden)pause();else if(wanted.current)playSound()};document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',pause);return()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',pause);cancelAnimationFrame(fade.current)}},[]);
+ function reveal(){if(phase.current!=='opening')return;phase.current='open';if(timer.current)clearTimeout(timer.current);if(watchdog.current)clearTimeout(watchdog.current);opening.current?.pause();setStage('open');window.scrollTo(0,0);if(wanted.current&&!document.hidden&&(mine.current||audio.current?.paused)){hush();playSound(true)}}
+ // Another language may bring another song: it goes on from its first beat.
+ const sung=useRef(song);
+ useEffect(()=>{if(sung.current===song)return;sung.current=song;if(phase.current==='open'&&wanted.current&&!document.hidden)playSound()},[song]);
  /** The seal is pressed. If the scenes are still on their way, the page answers at once and opens as soon as they are here. */
  function start(){
   if(phase.current!=='cover')return;
   if(kit||bare.current){begin();return}
   tapped.current=true;document.documentElement.setAttribute('data-tapped','');
   // An iPhone lets the song play only from the touch itself.
-  if(readEnv().ios&&!wanted.current)playSound();
+  if(readEnv().ios&&!wanted.current){if(mine.current){readySong();ready(chime.current,()=>phase.current==='cover')}else playSound()}
  }
  function begin(){
   if(phase.current!=='cover')return;phase.current='opening';trackInvitation('open');setStage('opening');setMenu(null);if(!wanted.current)playSound();
@@ -188,7 +204,7 @@ export default function Home(){
   void clip?.play()?.catch(()=>{});
   // The song starts from its beginning, unless the guest has switched it off.
   if(a&&!silent.current){const again=()=>{try{a.currentTime=0}catch{}playSound()};if(a.paused)again();else fadeTo(0,again)}
-  cinema.current=kit.runCinema(el,{beat:wedding.music as Beat|null,audio:()=>audio.current,rewind:()=>setTake(n=>n+1),film:()=>(story.current?.readyState||0)>2,reading:Math.max(4.5,Math.min(16,letter.length/18-1.2)),line:()=>line.current,state:setShow});
+  cinema.current=kit.runCinema(el,{beat:(mine.current||wedding.music) as Beat|null,audio:()=>audio.current,rewind:()=>setTake(n=>n+1),film:()=>(story.current?.readyState||0)>2,reading:Math.max(4.5,Math.min(16,letter.length/18-1.2)),line:()=>line.current,state:setShow});
  }
  function leaveFilm(){cinema.current?.stop();setShow('off')}
  function toRsvp(){
@@ -222,6 +238,7 @@ export default function Home(){
  const pic=(n:string)=>pics.base+n+pics.ext,still=(n:string)=>'url('+media+'still-'+n+pics.ext+')';
  return <main ref={shell} className={'shell '+look+(flat?' flat':'')} style={kit?{'--dove':'url('+pic('dove')+')','--icons':'url('+pic('icons')+')','--silk':'url('+media+'scene/silk'+pics.ext+')'} as CSSProperties:undefined} data-stage={stage} data-phone={level.phone} data-net={level.net} data-opening={played.opening} data-film={played.film} data-show={show}>
  <audio ref={audio} src={media+song} preload="none" loop/>
+ {own&&<audio ref={chime} src={media+own.opening} preload={kit?'auto':'none'}/>}
  <canvas ref={dustCanvas} className="fx" aria-hidden="true"/><canvas ref={lightCanvas} className="fx stardust" aria-hidden="true"/><div ref={veil} className="veil" aria-hidden="true"/><div ref={portal} className="portal" aria-hidden="true"><i className="core"/><i className="rays"/>{[0,1,2].map(i=><i className="wave" key={i}/>)}{[0,1,2,3,4,5,6].map(i=><i className="bird" key={i}><i/></i>)}<i className="whiteout"/></div>
  <header className="top">
  <button type="button" className="pill lang-pill" suppressHydrationWarning aria-label={d.language} aria-haspopup="dialog" aria-expanded={menu==='language'} onClick={()=>setMenu(menu==='language'?null:'language')}>{lang.toUpperCase()} <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3"/></svg></button>

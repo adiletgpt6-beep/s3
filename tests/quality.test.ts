@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync,statSync} from 'node:fs';
+import {wedding} from '../app/config.ts';
 import {chooseFilm,KNOWN,linkMbps,netLevel,phoneLevel,prefersNativeVideo,TIERS,wished,WEIGHT,type Codec,type Env,type Level,type Part} from '../app/quality.ts';
 
 const strongAndroid:Env={reducedMotion:false,cores:8,memory:8,dpr:2.75};
@@ -103,7 +104,8 @@ test('every picture exists in both formats, the light one is really lighter',()=
  const pair=(f:string)=>{for(const e of ['.avif','.webp'])assert.ok(existsSync(file('media/'+f+e)),f+e);assert.ok(kb('media/'+f+'.avif')<kb('media/'+f+'.webp'),f)};
  for(const n of ['cover','cover-s','still-rose','still-gem','still-hands','still-rings','still-walk','scene/petals','scene/silk'])pair(n);
  for(const n of ['dove','corner','envelope','cameo','garland','wreath','icons','map','hall']){pair('scene/'+n);pair('scene/s/'+n);assert.ok(kb(`media/scene/s/${n}.avif`)<kb(`media/scene/${n}.avif`),n)}
- assert.ok(kb('media/music-s.webm')<kb('media/music.m4a')*.55,'the light song');
+ for(const s of ['music',...Object.values(wedding.songs).map(o=>o!.song)])assert.ok(kb(`media/${s}-s.webm`)<kb(`media/${s}.m4a`)*.55,'the light song '+s);
+ for(const o of Object.values(wedding.songs))assert.ok(existsSync(file('media/'+o!.opening)),o!.opening);
  // Nothing is asked for that is not there.
  for(const f of ['app/page.tsx','app/globals.css','app/stage.css','app/stage.ts','app/fx.ts','app/film.ts','app/opening.ts'])
   for(const m of readFileSync(new URL('../'+f,import.meta.url),'utf8').matchAll(/\/((?:media|fonts)\/[\w/.-]+\.\w+)/g))assert.ok(existsSync(file(m[1])),f+' '+m[1]);
