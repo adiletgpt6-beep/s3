@@ -1,0 +1,40 @@
+--- a/app/cinema.ts	2026-12-23 16:03:27.808510885 +0000
++++ b/app/cinema.ts	2026-12-25 13:21:20.166793321 +0000
+@@ -14,19 +14,13 @@
+ // The song: a loop of 25.288 s, strong beats at 2.1 + n * 2.409.
+ export const SHOTS:Shot[]=[
+  {to:['hero',0],move:0,at:0},
+- {to:['hero',.62],move:2.1,at:11.617,curve:'in'},
+- {to:['letter',-.82],move:4.3,at:15.92,curve:'line'},
+- {to:['letter','read'],move:4.3,hit:['letter',-.04,.05],at:18.963},
+- {to:['date',.06],move:2,hit:['date',-.4,2.55],at:28.593,creep:.08},
+- {to:['count',.08],move:1.9,hit:['count',-.12,.05],at:32.206,creep:.06},
+- {to:['program',.04],move:1.8,hit:['program',-.42,.75],at:37.024,creep:.16},
+- {to:['venue',.04],move:2,hit:['venue',-.3,2.15],at:44.251,creep:.04},
+- {to:['venue',.52],move:1.5,at:48.45,creep:.02},
+- {to:['dress',.04],move:2.1,hit:['dress',-.26,.7],at:52.676,creep:.05},
+- {to:['vow',-.12],move:2.2,hit:['dress',.42,.15],at:57.494,creep:.22},
+- {to:['rsvp','read'],move:2.3,hit:['rsvp',-.5,.05],at:67.13},
+- {to:['rsvp','end'],move:1.35,at:71.3},
+- {to:['finale',.15],move:2.5,hit:['finale',.1,.07],at:77.964},
++ {to:['letter','read'],move:1.05,at:8.75,curve:'out',creep:.03},
++ {to:['count',.08],move:1.05,at:10.95,curve:'out',creep:.03},
++ {to:['program',.04],move:1.05,at:12.55,curve:'out',creep:.03},
++ {to:['venue',.04],move:1.05,at:15.25,curve:'out',creep:.03},
++ {to:['dress',.04],move:1.05,at:17.75,curve:'out',creep:.03},
++ {to:['rsvp','read'],move:1.05,at:19.95,curve:'out',creep:.03},
++ {to:['finale',.15],move:1.05,at:24.45,curve:'out',creep:.03},
+ ];
+ const clamp=(v:number,a=0,b=1)=>Math.max(a,Math.min(b,v));
+ const curve=(q:Shot,k:number)=>q.curve==='in'?k*k:q.curve==='line'?k:q.curve==='out'?1-(1-k)*(1-k):k*k*(3-2*k);
+--- a/app/score.ts	2026-12-23 13:00:12.529919072 +0000
++++ b/app/score.ts	2026-12-25 13:21:20.167311804 +0000
+@@ -10,6 +10,6 @@
+ const typed=[1,2,3,4,5,6].map(n=>Object.fromEntries(Object.entries(NAME).map(([l,s])=>[l,s.slice(0,n)])) as Record<Lang,string>);
+ export const EVENTS:[number,string,(string|Record<Lang,string>)?][]=[
+  [PRESS-.16,'press'],[PRESS,'open'],
+- ...typed.map((v,i)=>[68.15+i*.1,'name',v] as [number,string,Record<Lang,string>]),
+- [69.539,'yes'],[71.82,'touch'],[71.948,'send'],
++ [5.4,'name',NAME],
++  [20.72,'yes'],[21.92,'touch'],[22.05,'send'],
+ ];
