@@ -15,7 +15,7 @@ export const wedding = {
   songs:{
     ky:{song:'song-ky-3',opening:'opening-ky-2.m4a',first:.02,bar:1.6667},
     ru:{song:'song-ru-3',opening:'opening-kk.m4a',first:2.26,bar:2.925},
-    uz:{song:'song-uz',opening:'opening-ky-2.m4a',first:.02,bar:1.7391},
+    uz:{song:'song-uz-2',opening:'opening-ky-2.m4a',first:1.9,bar:2.069},
     kk:{song:'song-kk-2',opening:'opening-kk.m4a',first:1.73,bar:1.6216},
     en:{song:'song-en',opening:'opening-en.m4a',first:.02,bar:1.92}} as Partial<Record<string,{song:string;opening:string;first:number;bar:number}>>,
   times:['17:00','17:30','18:00','19:00','21:00'],
