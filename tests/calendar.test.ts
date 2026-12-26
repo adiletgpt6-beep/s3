@@ -15,7 +15,7 @@ test('one button: all others open Google Calendar with the wedding filled in',()
   const link=new URL(calendarLink('ru',agent));
   assert.equal(link.host,'calendar.google.com');
   assert.equal(link.searchParams.get('dates'),'20270814T110000Z/20270814T150000Z');
-  assert.equal(link.searchParams.get('text'),'Нурбек & Арууке · Свадьба');
+  assert.equal(link.searchParams.get('text'),'Артём & София · Свадьба');
  }
 });
 test('the file keeps to the standard in every language',()=>{

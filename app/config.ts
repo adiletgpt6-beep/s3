@@ -1,5 +1,5 @@
 export const wedding = {
-  names: {ky:['Нурбек','Арууке'],ru:['Нурбек','Арууке'],kk:['Нурбек','Арууке'],uz:['Nurbek','Aruuke'],tr:['Nurbek','Aruuke'],en:['Nurbek','Aruuke']},
+  names: {ky:['Нурбек','Арууке'],ru:['Артём','София'],kk:['Ерлан','Аяулым'],uz:['Bekzod','Sevara'],tr:['Mert','Defne'],en:['Oliver','Grace']},
   date:'2027-08-14T17:00:00+06:00',
   end:'2027-08-14T21:00:00+06:00',
   deadline:'2027-08-04T23:59:59+06:00',
