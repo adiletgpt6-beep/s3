@@ -14,7 +14,7 @@ export const wedding = {
   // the song starts when the invitation is open.
   songs:{
     ky:{song:'song-ky-3',opening:'opening-ky-2.m4a',first:.02,bar:1.6667},
-    ru:{song:'song-ru-2',opening:'opening-ky-2.m4a',first:.40,bar:2.7278},
+    ru:{song:'song-ru-3',opening:'opening-kk.m4a',first:2.26,bar:2.925},
     uz:{song:'song-uz',opening:'opening-ky-2.m4a',first:.02,bar:1.7391},
     kk:{song:'song-kk-2',opening:'opening-kk.m4a',first:1.73,bar:1.6216}} as Partial<Record<string,{song:string;opening:string;first:number;bar:number}>>,
   times:['17:00','17:30','18:00','19:00','21:00'],
