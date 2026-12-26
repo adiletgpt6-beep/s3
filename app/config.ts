@@ -13,7 +13,7 @@ export const wedding = {
   // A language with a song of its own: media/<song>.m4a and media/<song>-s.webm (weak lines). `opening` sounds while the envelope opens,
   // the song starts when the invitation is open.
   songs:{
-    ky:{song:'song-ky-2',opening:'opening-ky-2.m4a',first:.01,bar:2.1818},
+    ky:{song:'song-ky-3',opening:'opening-ky-2.m4a',first:.02,bar:1.6667},
     ru:{song:'song-ru-2',opening:'opening-ky-2.m4a',first:.40,bar:2.7278},
     uz:{song:'song-uz',opening:'opening-ky-2.m4a',first:.02,bar:1.7391},
     kk:{song:'song-kk',opening:'opening-ky-2.m4a',first:.21,bar:2.2857}} as Partial<Record<string,{song:string;opening:string;first:number;bar:number}>>,
