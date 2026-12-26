@@ -1,6 +1,6 @@
 # SITE=s1|s2 L=lang comp5.py OUT.mkv from to | still x N,N : the light version (comp4.py) for S1 and S2: the pages of the site stay on the screen from the first to the last second
 import numpy as np,cv2,sys,os,glob,subprocess
-sys.path.insert(0,os.getcwd());V='day';DAY=True;L=os.environ.get('L','ky');SITE=os.environ['SITE'];HERE=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,HERE)
+sys.path.insert(0,os.getcwd());V='day';DAY=True;L=os.environ.get('L','ky');SITE=os.environ['SITE'];NOWORDS=os.environ.get('WORDS')=='0';HERE=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,HERE)
 from theme import THEME
 QT=THEME[SITE]   # L: language (day only)
 import comp as C
@@ -21,16 +21,15 @@ if DAY: S=[C.S[0][:-1]+[(4.4,296)],
    [(4.3,40),(6.88,71),(8.4,108),(9.3,134),(10.3,164),(10.75,170)],
    [(10.5,322),(12.9,333)],[(12.7,55),(13.6,50),(14.75,71),(15.9,108),(17.25,134),(18.3,162),(19.35,182),(20.4,218),(20.55,222)]]+S[2:3]+[S[3]]
 S[-1]=S[-1][:-2]+[(23.25,237)];S+=[[(23.05,316),(27.9,334)]]
+# the calm film: the finger pushes the page three times (Q1, 14.35, 19.38) and rests between
+Q1={'s1':8.4,'s2':7.6,'s3':9.33}[SITE]
+S=[C.S[0][:-1]+[(4.4,296),(4.7,296.5)],[(4.5,318),(Q1-.5,326)],[(Q1-.75,55),(Q1-.05,71),(Q1+1.5,108),(12.9,126),(14.3,134),(15.45,162),(18.3,174),(19.33,182),(20.4,218),(20.55,222)]]+S[-3:]
 C.S=S
 # (what, first second, page second or frame of the 3D ad); the hands and the pages live in page time
 TL=[('p',0,0)] if DAY else [('p',0,0),('3',135/30,135),('p',208/30,13.4),('3',316/30,280),('p',424/30,16.65),('3',641/30,641),('e',759/30,0)]
 TOT=933 if DAY else 759      # day: 3.4 s more for the end card
-def back(n):
-    b=cv2.resize(cv2.imread('p_%s.png'%V),(1296,2304),interpolation=cv2.INTER_CUBIC).astype('f4')/255
-    b=np.clip(b,0,1)**1.12;r=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(17,17)).astype('f4');b=cv2.filter2D(b**2.6,-1,r/r.sum())**(1/2.6)
-    b=b*(1-.55)+.55*b.mean(2,keepdims=True)*np.array([.93,.985,1.03],'f4');b=b*np.array([1.04,1.0,.99],'f4')*np.array(QT['room'],'f4');hot=np.clip(b.min(2)-.52,0,1);return b+cv2.GaussianBlur(hot,(0,0),50)[...,None]*np.array([.35,.6,.8],'f4')*(.25 if DAY else 1.0)
-BG=back(0)
-FL=[(242,975),(595,900),(688,958)] if DAY else [(242,975),(595,900),(688,958),(382,920),(474,930),(286,990),(550,1045)]   # candle flames on the 810-wide plate
+BG=cv2.imread('plate_%s.png'%SITE).astype('f4')/255      # plates.py: each site has a room of its own
+FL=([(242,975),(595,900),(688,958)] if SITE=='s3' else []) if DAY else [(242,975),(595,900),(688,958),(382,920),(474,930),(286,990),(550,1045)]   # candle flames on the 810-wide plate
 sh=cv2.imread('petals.png',-1).astype('f4')/255
 def cut():
     n,l,s,_=cv2.connectedComponentsWithStats((sh[...,3]>.3).astype('u1'));o=[]
@@ -95,7 +94,7 @@ CS=C.T.mean(0)                       # middle of the screen on the hands picture
 def camera(t,a,b):
     if DAY:
         z=1.02+.07*ease(1.2,3.9,t)+.035*ease(4.4,6.0,t)-.03*ease(12.4,13.6,t)+.03*ease(23.6,25.5,t)
-        for q in(4.5,6.95,9.35,12.95,23.8): z+=.030*np.exp(-max(0,t-q)/.35)*(t>=q)*min(1,(t-q)/.07)   # a breath when a new scene appears
+        for q in(4.5,Q1+.02,14.37,23.8): z+=.030*np.exp(-max(0,t-q)/.35)*(t>=q)*min(1,(t-q)/.07)   # a breath when a new scene appears
     else:
         z=1.02+.07*ease(1.2,3.9,t) if a==0 else 1.09+.035*np.sin((t-a)*.45)
         if a: z*=1+1.25*(1-np.clip((t-a)/.75,0,1))**3
@@ -103,8 +102,8 @@ def camera(t,a,b):
     p=sum(np.exp(-((t-q)/.09)**2) for q in(1.02,21.17,22.24));m=1 if z<1.2 else 1/z
     return 13*n1(t,.3)*m,(11*n1(t,1.7)-6*p)*m+(30*ease(4.4,5.2,t) if DAY else 30*(a>0)),.55*n1(t*.8,4.1),z
 def page(t,n):
-    return cv2.imread('scr_%s_%s/%04d.jpg'%(SITE,L,min(n,LAST)))
-LAST=max(int(f[:4]) for f in os.listdir('scr_%s_%s'%(SITE,L)))
+    return cv2.imread('scr7_%s_%s/%04d.jpg'%(SITE,L,min(n,LAST)))
+LAST=max(int(f[:4]) for f in os.listdir('scr7_%s_%s'%(SITE,L)))
 def scene(t,o,a_,b_):
     n=int(round(t*FPS));x,y,r,z=camera(t,a_,b_);zb=1+(z-1)*.35
     Mb=cv2.getRotationMatrix2D((648,1152),r*.45,zb);Mb[0,2]+=x*.45-108;Mb[1,2]+=y*.45-192
@@ -122,7 +121,7 @@ def scene(t,o,a_,b_):
     q=cv2.resize(sl*k,(270,480),interpolation=cv2.INTER_AREA);glow=cv2.resize(cv2.GaussianBlur(q,(0,0),26)+.6*cv2.GaussianBlur(q,(0,0),9),(1080,1920))
     B=0
     if t<6: B=(.7*np.exp(-((t-1.07)/.16)**2)+.95*ease(1.95,2.6,t)*(1+.12*n1(t*3,1))+.9*ease(3.7,4.5,t))*(np.exp(-max(0,t-4.5)/.4) if DAY else 1)
-    if DAY: B+=sum(.9*np.exp(-max(0,t-q)/.38)*(t>=q) for q in(6.93,9.33,12.93))+1.1*np.exp(-max(0,t-23.77)/.6)*(t>23.75)
+    if DAY: B+=sum(.9*np.exp(-max(0,t-q)/.38)*(t>=q) for q in(Q1,14.35))+1.1*np.exp(-max(0,t-23.77)/.6)*(t>23.75)
     B+=1.3*np.exp(-max(0,t-22.34)/.45)*(t>22.3)
     if B>.02: bm=beams(t,c,B,1+.5*ease(2,4.4,t));out=light(out,bm*(.8 if DAY else .95))
     out=out+glow*.30*np.array([.9,1.,1.],'f4')
@@ -138,7 +137,7 @@ def scene(t,o,a_,b_):
     out=out*(1-a)+hd
     if B>.02: out=light(out,bm*.42*(1-.6*k)*(1-.5*a))
     burst(out,t,2.0,c);burst(out,t,22.35,c,1.1,60)
-    if DAY: burst(out,t,6.9,c,1.,34);burst(out,t,9.3,c,1.,34);burst(out,t,12.9,c,1.,30);takeoff(out,t,24.1,c);burst(out,t,25.6,c,1.2,85)
+    if DAY: burst(out,t,Q1,c,1.,30);burst(out,t,14.35,c,1.,30);takeoff(out,t,24.1,c);burst(out,t,25.6,c,1.2,85)
     falling(out,o,True)
     v=1-(.16 if DAY else .30)*np.clip(((xx-135)/190)**2+((yy-250)/330)**2-.30,0,1.2);out*=cv2.resize(v,(1080,1920))[...,None]
     hot=cv2.resize(np.clip(out-(1.0 if DAY else .86),0,1.2),(270,480),interpolation=cv2.INTER_AREA);out+=cv2.resize(cv2.GaussianBlur(hot,(0,0),9)+cv2.GaussianBlur(hot,(0,0),24),(1080,1920))*np.array([.75,.9,1.],'f4')*.30
@@ -175,7 +174,8 @@ def frame(n):
     out=room(n)
     t=n/FPS;ck=1.
     if DAY and t>TE: card(out,t);ck=1-ease(TE+.05,TE+.35,t)
-    out+=np.random.default_rng(n).normal(0,.0075,(1920,1080,1)).astype('f4')
+    out0=out.copy();out+=np.random.default_rng(n).normal(0,.0075,(1920,1080,1)).astype('f4')
+    if NOWORDS: return (np.clip(out0,0,1)*65535+.5).astype('u2')
     Y=YC;out[Y:Y+CP.shape[0]]=out[Y:Y+CP.shape[0]]*(1-CP[...,3:]*ck)+CP[...,:3]*ck
     pk=1-ease(TE+.85,TE+1.15,t);Y=YP-55;out[Y:Y+110]=out[Y:Y+110]*(1-PL[...,3:]*pk)+PL[...,:3]*pk     # the big button of the end card takes over
     return (np.clip(out,0,1)*255+.5).astype('u1')
@@ -191,6 +191,6 @@ if __name__=='__main__':
     if o=='still':
         for n in map(int,sys.argv[3].split(',')): cv2.imwrite('st_%s_%s_%04d.jpg'%(SITE,L,n),frame(n),[1,93])
     else:
-        a,b=int(sys.argv[2]),int(sys.argv[3]);f=subprocess.Popen(['../opt/v/ff9','-y','-loglevel','error','-f','rawvideo','-pix_fmt','bgr24','-s','1080x1920','-r','30','-i','-','-c:v','libx264','-preset','ultrafast','-qp','6','-threads','1',o],stdin=subprocess.PIPE)
+        a,b=int(sys.argv[2]),int(sys.argv[3]);f=subprocess.Popen(['../opt/v/ff9','-y','-loglevel','error','-f','rawvideo','-pix_fmt','bgr48le' if NOWORDS else 'bgr24','-s','1080x1920','-r','30','-i','-','-c:v','libx264',*(['-preset','veryfast','-crf','7','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le'] if NOWORDS else ['-preset','ultrafast','-qp','6']),'-threads','1',o],stdin=subprocess.PIPE)
         for n in range(a,b): f.stdin.write(frame(n).tobytes())
         f.stdin.close();sys.exit(f.wait())

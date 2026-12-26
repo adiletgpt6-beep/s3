@@ -24,9 +24,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms)),t0=Date.now(),say=(...a)=>conso
  for(let n=0;n<=last;n++){
   const t=n/FPS;
   for(const [k,f] of acts)if(k===n){await p.evaluate(f);say('act',t)}
-  for(const s of P.stops)if(Math.round(s.t*FPS)===n){const [a,z]=await p.evaluate(P.where,s.to);moves.push({t:s.t,d:s.d||1.05,a,z,creep:s.creep||0,till:s.till||99});say('to',JSON.stringify(s.to),a,z)}
+  for(const s of P.stops)if(Math.round(s.t*FPS)===n){const [a,z]=await p.evaluate(P.where,s.to);moves.push({t:s.t,d:s.d||1.05,a,z,creep:s.creep||0,soft:s.soft,till:s.till||99});say('to',JSON.stringify(s.to),a,z)}
   const m=moves[moves.length-1];
-  if(m){const u=Math.min(1,(t-m.t)/m.d),e=1-(1-u)**3.2,y=m.a+(m.z-m.a)*e+Math.max(0,Math.min(t,m.till)-m.t-m.d)*m.creep;await p.evaluate(y=>window.scrollTo(0,y),y)}
+  if(m){const u=Math.min(1,(t-m.t)/m.d),e=m.soft?u*u*(3-2*u):1-(1-u)**3.2,y=m.a+(m.z-m.a)*e+Math.max(0,Math.min(t,m.till)-m.t-m.d)*m.creep;await p.evaluate(y=>window.scrollTo(0,y),y)}
   const dt=1000/FPS*(P.rate||[]).reduce((r,[a,z,k])=>t>=a&&t<z?k:r,1),shot=(n>=FROM*FPS)&&n%EVERY===0;
   await p.evaluate(([dt,shot])=>window.__clock[shot?'shot':'pass'](dt),[dt,shot]);
   if(shot){const top=await p.evaluate(()=>window.visualViewport.pageTop),{data}=await cdp.send('Page.captureScreenshot',{format:'jpeg',quality:93,optimizeForSpeed:true,clip:{x:0,y:top,width:W,height:H,scale:1}});jobs.push(fs.promises.writeFile(path.join(out,String(n).padStart(4,'0')+'.jpg'),Buffer.from(data,'base64')));made++}
