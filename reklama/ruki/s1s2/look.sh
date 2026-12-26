@@ -1,4 +1,6 @@
-# look.sh NAME : check the three films of a language and put 10 pictures of each on one sheet (st.jpg)
-for s in S1 S2 S3;do bash s12/check.sh out/v6/$s-$1.mp4 & done;wait
-F="../opt/v/ff9 -nostdin -loglevel error -y";for s in S1 S2 S3;do $F -i out/v6/$s-$1.mp4 -vf "fps=1/3.05,scale=200:-2,tile=10x1" -frames:v 1 lk_$s.jpg & done;wait
-$F -i lk_S1.jpg -i lk_S2.jpg -i lk_S3.jpg -filter_complex vstack=3 -frames:v 1 st.jpg
+# look.sh LANG "n,n ..." site... : stills on one sheet
+L=$1;N=$2;shift 2;rm -f st_*_${L}_*.jpg;for s in $@; do for n in $N; do echo $s $n; done; done | xargs -P 4 -L 1 sh -c "SITE=\$0 L=$L $PY s12/comp5.py still x \$1 2>&1 | tail -3"
+for s in $@; do $PY -c "
+import cv2,numpy as np,glob
+f=sorted(glob.glob('st_${s}_${L}_*.jpg'));q=[cv2.resize(cv2.imread(x),(270,480),interpolation=cv2.INTER_AREA) for x in f];q+=[q[0]*0]*(-len(q)%8)
+cv2.imwrite('look_$s.png',np.vstack([np.hstack(q[i:i+8]) for i in range(0,len(q),8)]))"; done
